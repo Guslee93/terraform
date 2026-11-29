@@ -19,29 +19,47 @@ import { useEffect, useRef } from 'react'
  *
  * Remove by deleting this file and the `.tf-glass*` rules in styles/global.css.
  */
-const RIM_PX = 96
-const MAX_SHIFT = 56
+const BEZEL_PX = 44
+const MAX_SHIFT = 50
 
-function drawMap(canvas: HTMLCanvasElement, w: number, h: number): string {
+/**
+ * Displacement map for a convex glass bezel. Distance to the rounded rectangle's
+ * edge gives the depth into the glass; the offset points inward along the edge
+ * normal and is strongest at the very edge, so the scene is squeezed and bent
+ * in a narrow band while the middle stays untouched (Apple "Liquid Glass" look).
+ */
+function drawMap(canvas: HTMLCanvasElement, w: number, h: number, radius: number): string {
   canvas.width = w
   canvas.height = h
   const ctx = canvas.getContext('2d')
   if (!ctx) return ''
   const img = ctx.createImageData(w, h)
-  const rim = Math.min(RIM_PX, w / 2, h / 2)
-  const strength = (d: number) => {
-    const t = Math.max(0, 1 - d / rim)
-    return t * t * (3 - 2 * t) // smoothstep, 1 at the edge, 0 at the rim's inner side
-  }
+  const r = Math.min(radius, w / 2, h / 2)
+  const bezel = Math.min(BEZEL_PX, w / 2, h / 2)
+  const hx = w / 2 - r
+  const hy = h / 2 - r
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      // Pixels near an edge sample from further inside, so the edge region shows a
-      // compressed, bent view of the scene (a convex glass lens).
-      const dx = strength(x) - strength(w - 1 - x)
-      const dy = strength(y) - strength(h - 1 - y)
+      // Signed distance to the rounded rectangle (negative inside) and its outward normal.
+      const px = x + 0.5 - w / 2
+      const py = y + 0.5 - h / 2
+      const qx = Math.abs(px) - hx
+      const qy = Math.abs(py) - hy
+      const ox = Math.max(qx, 0)
+      const oy = Math.max(qy, 0)
+      const len = Math.hypot(ox, oy)
+      const sd = len + Math.min(Math.max(qx, qy), 0) - r
+      let nx: number
+      let ny: number
+      if (len > 0) { nx = (ox / len) * Math.sign(px); ny = (oy / len) * Math.sign(py) }
+      else if (qx > qy) { nx = Math.sign(px); ny = 0 } else { nx = 0; ny = Math.sign(py) }
+      const depth = -sd
+      const t = Math.min(1, Math.max(0, 1 - depth / bezel))
+      // Convex profile: refraction is steep at the rim and fades smoothly to nothing.
+      const m = t * t * t * (t * (t * 6 - 15) + 10)
       const i = (y * w + x) * 4
-      img.data[i] = 128 + 127 * dx
-      img.data[i + 1] = 128 + 127 * dy
+      img.data[i] = 128 - 127 * m * nx
+      img.data[i + 1] = 128 - 127 * m * ny
       img.data[i + 2] = 128
       img.data[i + 3] = 255
     }
@@ -72,7 +90,7 @@ export function GlassEdge() {
         for (const [node, attrs] of [[filter, { width: w, height: h }], [image, { width: w, height: h }]] as const) {
           for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v))
         }
-        const url = drawMap(canvas, w, h)
+        const url = drawMap(canvas, w, h, Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0)
         if (url) image.setAttribute('href', url)
       })
     }
@@ -90,16 +108,15 @@ export function GlassEdge() {
           <feImage ref={map} result="map" x="0" y="0" width="1" height="1" preserveAspectRatio="none" />
           <feDisplacementMap in="SourceGraphic" in2="map" scale={MAX_SHIFT} xChannelSelector="R" yChannelSelector="G" result="dR" />
           <feColorMatrix in="dR" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r" />
-          <feDisplacementMap in="SourceGraphic" in2="map" scale={MAX_SHIFT * 0.96} xChannelSelector="R" yChannelSelector="G" result="dG" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale={MAX_SHIFT * 0.985} xChannelSelector="R" yChannelSelector="G" result="dG" />
           <feColorMatrix in="dG" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g" />
-          <feDisplacementMap in="SourceGraphic" in2="map" scale={MAX_SHIFT * 0.92} xChannelSelector="R" yChannelSelector="G" result="dB" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale={MAX_SHIFT * 0.97} xChannelSelector="R" yChannelSelector="G" result="dB" />
           <feColorMatrix in="dB" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b" />
           <feBlend in="r" in2="g" mode="screen" result="rg" />
           <feBlend in="rg" in2="b" mode="screen" />
         </filter>
       </svg>
       <span className="tf-glass-lens" />
-      <span className="tf-glass-veil" />
       <span className="tf-glass-rim" />
     </div>
   )
