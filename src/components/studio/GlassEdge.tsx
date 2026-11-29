@@ -77,9 +77,10 @@ export function GlassEdge() {
       })
     }
     update()
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    return () => { cancelAnimationFrame(frame); observer.disconnect() }
+    // Absent in non-browser environments (jsdom); the rim then keeps its first map.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    observer?.observe(el)
+    return () => { cancelAnimationFrame(frame); observer?.disconnect() }
   }, [])
 
   return (
