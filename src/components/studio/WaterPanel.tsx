@@ -30,7 +30,14 @@ export function WaterPanel({ available, computing, summary, hazards, area }: {
           <ul aria-label="Runoff legend">
             {[...RUNOFF_LEGEND].reverse().map((entry) => (
               <li key={entry.label} className="flex min-h-7 items-center gap-2 text-body-sm text-ink">
-                <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-full" style={{ backgroundColor: entry.colour }} />
+                <span
+                  aria-hidden="true"
+                  className="inline-block size-3.5 shrink-0 rounded-[3px] border"
+                  // The swatch is drawn as the map draws it: a stipple at the class's density, solid for the main path.
+                  style={entry.stipple >= 1
+                    ? { backgroundColor: entry.colour, borderColor: entry.colour }
+                    : { borderColor: entry.colour, backgroundImage: `radial-gradient(${entry.colour} ${(0.55 + entry.stipple * 0.5).toFixed(2)}px, transparent ${(0.75 + entry.stipple * 0.5).toFixed(2)}px)`, backgroundSize: '3px 3px' }}
+                />
                 {entry.label}
               </li>
             ))}

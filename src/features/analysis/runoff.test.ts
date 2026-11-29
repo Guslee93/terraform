@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/coordinates'
 import { parseBuildings } from '../sites/package'
-import { runoffFlowPhase, FLOW_PULSE_SPACING_M } from '../../scene/RunoffOverlay'
+import { runoffFlowPhase, runoffMasks, FLOW_PULSE_SPACING_M } from '../../scene/RunoffOverlay'
 import { computeRunoff, DEPRESSION_MIN_M, RUNOFF_LEGEND, RUNOFF_LIMITS, RUNOFF_NOTE, runoffClass, runoffSummary } from './runoff'
 import { decodeTerrainRaster, parseTerrainRasterHeader } from './terrainTools'
 
@@ -53,6 +53,13 @@ describe('runoff on a synthetic valley (feasibility 04 §1)', () => {
     expect(at(40, 76)).toEqual(at(40, 75))
     // A hillside cell carries no path and no pulse.
     expect(at(75, 10)).toEqual([0, 0])
+  })
+  it('masks the classes so they nest: a main path is also a flow path, a hillside is neither', () => {
+    const masks = runoffMasks(runoff)
+    const at = (row: number, col: number) => [...masks.subarray((row * 150 + col) * 4, (row * 150 + col) * 4 + 3)]
+    expect(at(40, 75)).toEqual([0, 255, 255])
+    expect(at(40, 76)).toEqual([0, 255, 255])
+    expect(at(75, 10)).toEqual([0, 0, 0])
   })
   it('has no depression: a valley that drains is not filled', () => {
     expect(Math.max(...runoff.hollow)).toBeLessThan(DEPRESSION_MIN_M)

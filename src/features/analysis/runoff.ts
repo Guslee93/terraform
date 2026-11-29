@@ -230,11 +230,11 @@ export function runoffClass(runoff: Runoff, index: number): 0 | 1 | 2 | 3 {
 }
 
 /**
- * Legend, low to high emphasis. Colours: the studio's existing blues; to be revisited in the design
- * phase. Screening outputs get no number beside them except the share of ground in depressions.
+ * Legend, low to high emphasis: three blues from pale to ultramarine, each drawn as a stipple whose
+ * density (`stipple`, the share of ground inked) rises with emphasis; the main path is solid. Screening outputs get no number beside them except the share of ground in depressions.
  */
 export const RUNOFF_LEGEND = [
-  { label: `Depressions and enclosed courtyards (hollows deeper than ${DEPRESSION_MIN_M * 100} cm)`, colour: '#93C5FD' },
-  { label: `Flow paths (water from ${FLOW_PATH_M2} m² or more)`, colour: '#3B6EA8' },
-  { label: `Main flow paths (water from ${MAIN_FLOW_PATH_M2.toLocaleString('en-GB').replace(',', ' ')} m² or more)`, colour: '#1E3A8A' },
+  { label: `Depressions and enclosed courtyards (hollows deeper than ${DEPRESSION_MIN_M * 100} cm)`, colour: '#7F9BEB', stipple: 0.5 },
+  { label: `Flow paths (water from ${FLOW_PATH_M2} m² or more)`, colour: '#3F5BD8', stipple: 0.7 },
+  { label: `Main flow paths (water from ${MAIN_FLOW_PATH_M2.toLocaleString('en-GB').replace(',', ' ')} m² or more)`, colour: '#1B2A9E', stipple: 1 },
 ] as const

@@ -1,4 +1,4 @@
-# ADR-0046 — Animated flow direction on the runoff screening
+# ADR-0046 — Runoff screening drawn as stippled vectors, with animated flow direction
 
 - **Status:** Accepted (2026-11-29, owner request: "add some animation for the water simulation")
 - **Relates to:** ADR-0038 (runoff screening), ADR-0034 (draped textures)
@@ -24,6 +24,14 @@ which way water runs along it, and that is what a reader most often asks of a fl
    each path. Its speed is for legibility, not a flow velocity." No velocity, depth, volume or
    time is shown or implied. The screening's existing claims (ADR-0038 §5) are unchanged.
 4. **Reduced motion** turns the pulses off; the static screening remains.
+5. **Drawing style** (owner references: a flood-extent plan in graded blues, and a stipple sheet
+   fading from solid to sparse). The three classes are drawn as smooth outlined shapes instead of
+   square cells: each class is a mask (`runoffMasks`), sampled with linear filtering and cut at
+   half in the shader, with a thin outline. Each is a tonal wash with a stipple on top, its density
+   rising with emphasis: depressions pale and sparse, flow paths mid-blue and denser, main paths
+   solid ultramarine. The legend swatches are drawn the same way. Only the three existing classes
+   are drawn: there are no return periods, depths or extents of a flood, and the labels say so as
+   before (`runoff.test.ts` guards the wording).
 
 ## Consequences
 
