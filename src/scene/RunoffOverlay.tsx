@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { DataTexture, DoubleSide, LinearFilter, MeshBasicMaterial, NearestFilter, RGBAFormat, type WebGLProgramParametersWithUniforms } from 'three'
 import { RUNOFF_LEGEND, runoffClass, type Runoff } from '../features/analysis/runoff'
 import type { TerrainData } from '../features/sites/package'
-import { createTerrainGeometry } from './siteGeometry'
+import { createTerrainGeometry, ROAD_LIFT } from './siteGeometry'
 
 /**
  * RGBA bytes for the runoff screening, one pixel per raster cell, north row first: depressions as a
@@ -73,6 +73,9 @@ function southFirstTexture(north: Uint8Array, cols: number, rows: number, filter
 }
 
 const hex = (colour: string) => [1, 3, 5].map((at) => (Number.parseInt(colour.slice(at, at + 2), 16) / 255).toFixed(4)).join(', ')
+
+/** Height of the runoff drape over the ground: just clear of the road ribbons. */
+export const WATER_ABOVE_ROADS_M = ROAD_LIFT + 0.05
 
 /** Metres between two pulses along a flow path. */
 export const FLOW_PULSE_SPACING_M = 14
@@ -203,5 +206,7 @@ float rim(float value) { float w = max(fwidth(value), 1e-4); return 1.0 - smooth
     u.flowTime.value = (u.flowTime.value + (delta * FLOW_PULSE_SPEED_M_S) / FLOW_PULSE_SPACING_M) % 1
   })
 
-  return <mesh geometry={geometry} material={material} raycast={() => null} renderOrder={2} />
+  // Lifted just above the road ribbons (which sit ROAD_LIFT over the ground) so water reads on top
+  // of the streets; buildings still hide it, since depth testing stays on.
+  return <mesh geometry={geometry} material={material} raycast={() => null} renderOrder={2} position={[0, WATER_ABOVE_ROADS_M, 0]} />
 }
