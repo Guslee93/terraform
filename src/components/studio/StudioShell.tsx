@@ -1,4 +1,5 @@
 import { GlassEdge } from './GlassEdge'
+import { glassEnabled } from '../../lib/glass'
 import { createHistory } from '../../features/editor/history'
 import { createScenario } from '../../features/massing/factories'
 import { formatMetres } from './format'
@@ -649,7 +650,7 @@ export function StudioShell({
                 onPickParcel={parcelsOn && sitePackage ? (point) => setSelectedParcel(parcelAt(sitePackage.parcels, point[0], point[1])) : undefined}
                 onExport={onExport}
               />
-              {new URLSearchParams(window.location.search).get('glass') !== 'off' && <GlassEdge />}
+              {glassEnabled() && <GlassEdge />}
             </>
           ) : packageStatus === 'loading' ? (
             <div className="flex h-full flex-col gap-6 p-6 pt-20">
