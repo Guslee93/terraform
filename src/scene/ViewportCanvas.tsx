@@ -315,11 +315,15 @@ function Streets({ roads, terrain }: { roads: SitePackage['roads']; terrain: Sit
   useEffect(() => () => geometry.dispose(), [geometry])
 
   return (
-    <mesh geometry={geometry} receiveShadow>
+    // Drawn after the terrain (renderOrder 1) and without writing depth: the roads still lie on the
+    // ground and behind buildings, but the analysis drapes are tested against the ground alone, so
+    // water, noise and wind read on top of the streets instead of being cut by the ribbon.
+    <mesh geometry={geometry} receiveShadow renderOrder={1}>
       <meshStandardMaterial
         color={ROAD_COLOR}
         roughness={1}
         metalness={0}
+        depthWrite={false}
         polygonOffset
         polygonOffsetFactor={-2}
         polygonOffsetUnits={-2}
