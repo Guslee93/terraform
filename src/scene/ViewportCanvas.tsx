@@ -1,11 +1,12 @@
 import { glassEnabled } from '../lib/glass'
+import { SKY_HDRI_URL, skyHdriEnabled } from '../lib/sky'
 import { WindHeatmap } from './WindHeatmap'
 import { RoofWind } from './RoofWind'
 import { WindRampBar } from './WindRampBar'
 import type { FootprintBuilding } from '../features/analysis/grid'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Grid, OrbitControls } from '@react-three/drei'
+import { Environment, Grid, OrbitControls } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { DoubleSide, EdgesGeometry, Float32BufferAttribute, MeshStandardMaterial, NeutralToneMapping, PMREMGenerator, Vector3 } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -686,7 +687,14 @@ export function ViewportCanvas({
               far: 2600 * viewScale,
             }}
           >
-            <color attach="background" args={[VIEWPORT_BACKGROUND]} />
+            {skyHdriEnabled() ? (
+              // Test (`?sky=hdri`): the HDRI as the sky only; lighting is unchanged.
+              <Suspense fallback={<color attach="background" args={[VIEWPORT_BACKGROUND]} />}>
+                <Environment files={SKY_HDRI_URL} background="only" />
+              </Suspense>
+            ) : (
+              <color attach="background" args={[VIEWPORT_BACKGROUND]} />
+            )}
             <fog attach="fog" args={[VIEWPORT_BACKGROUND, 600 * viewScale, 1400 * viewScale]} />
             <SiteLights sitePackage={sitePackage} sun={sun} profile={profile} />
             {grid && <FloorGrid terrain={terrain} viewScale={viewScale} />}
