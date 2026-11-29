@@ -329,14 +329,9 @@
   mask-composite: add;
   background: linear-gradient(to bottom, rgb(255 255 255 / .5), transparent 22%, transparent 78%, rgb(255 255 255 / .5));
 }
-/* Light caught in the glass: coloured glows and a hairline edge. */
+/* Hairline edge and soft inner glow. */
 .tf-glass-rim {
   position: absolute; inset: 0; border-radius: inherit;
-  background:
-    radial-gradient(38% 14% at 50% 0%, rgb(120 225 235 / .55), transparent 75%),
-    radial-gradient(34% 12% at 70% 100%, rgb(255 190 215 / .50), transparent 75%),
-    radial-gradient(14% 40% at 0% 45%, rgb(150 150 255 / .40), transparent 75%),
-    radial-gradient(14% 40% at 100% 40%, rgb(255 190 140 / .40), transparent 75%);
   -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   padding: 44px;
