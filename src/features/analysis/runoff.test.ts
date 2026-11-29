@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Vec2 } from '../../lib/coordinates'
 import { parseBuildings } from '../sites/package'
+import { runoffFlowPhase, FLOW_PULSE_SPACING_M } from '../../scene/RunoffOverlay'
 import { computeRunoff, DEPRESSION_MIN_M, RUNOFF_LEGEND, RUNOFF_LIMITS, RUNOFF_NOTE, runoffClass, runoffSummary } from './runoff'
 import { decodeTerrainRaster, parseTerrainRasterHeader } from './terrainTools'
 
@@ -30,6 +31,28 @@ describe('runoff on a synthetic valley (feasibility 04 §1)', () => {
     expect(runoff.accumulation[75 * 150 + 20]).toBeLessThan(axis(75) / 20)
     expect(runoffClass(runoff, 20 * 150 + 75)).toBe(3)
     expect(runoffClass(runoff, 75 * 150 + 10)).toBe(0)
+  })
+  it('measures the path to the outlet: along the axis it is one metre per row to the north edge', () => {
+    const along = (row: number) => runoff.downstream[row * 150 + 75]!
+    expect(along(0)).toBeCloseTo(1, 5)
+    expect(along(100)).toBeCloseTo(101, 3)
+    expect(along(149)).toBeCloseTo(1, 5)
+    // Upstream is further from the outlet than its receiver. Row 149 is the south edge, which is
+    // itself an outlet (the tile's edge is downhill), so it is left out.
+    for (let row = 1; row < 149; row += 1) expect(along(row)).toBeGreaterThan(along(row - 1))
+  })
+  it('phases the animation by path length: one pulse every spacing along the axis, off the paths elsewhere', () => {
+    const phase = runoffFlowPhase(runoff)
+    const at = (row: number, col: number) => [phase[(row * 150 + col) * 4]!, phase[(row * 150 + col) * 4 + 1]!]
+    // On the axis (a main path) the phase advances one full turn per spacing.
+    const step = Math.round(FLOW_PULSE_SPACING_M)
+    expect(at(40, 75)[1]).toBe(255)
+    expect(Math.abs(at(40, 75)[0]! - at(40 + step, 75)[0]!)).toBeLessThanOrEqual(1)
+    expect(at(40, 75)[0]).not.toBe(at(40 + step / 2, 75)[0])
+    // The widened rim of the main path takes the axis's phase.
+    expect(at(40, 76)).toEqual(at(40, 75))
+    // A hillside cell carries no path and no pulse.
+    expect(at(75, 10)).toEqual([0, 0])
   })
   it('has no depression: a valley that drains is not filled', () => {
     expect(Math.max(...runoff.hollow)).toBeLessThan(DEPRESSION_MIN_M)

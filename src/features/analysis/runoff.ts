@@ -36,6 +36,11 @@ export type Runoff = {
   readonly hollow: Float32Array
   /** 1 where a building stands. */
   readonly building: Uint8Array
+  /**
+   * Metres along the D8 flow path from each cell to where its water leaves the tile; 0 for
+   * outlets and pits. Used to animate the direction of flow; it is a path length, not a time.
+   */
+  readonly downstream: Float32Array
   /** Cells whose water leaves through the edge of the tile. Equals `cells` when nothing is lost. */
   readonly drained: number
   /** Cells with data. */
@@ -173,9 +178,20 @@ export function computeRunoff(raster: Pick<TerrainRaster, 'cols' | 'rows' | 'min
     else if (to === -2) drained += accumulation[index]!
   }
 
+  // Path length to the outlet, lowest cells first so every receiver is done before its donors.
+  const downstream = new Float32Array(count)
+  for (let at = count - 1; at >= 0; at -= 1) {
+    const index = order[at]!
+    const to = receiver[index]!
+    if (outlet[index] || to === -1) continue
+    if (to === -2) { downstream[index] = Math.min(dx, dy); continue }
+    const step = Math.floor(to / cols) !== Math.floor(index / cols) && to % cols !== index % cols ? diagonal : Math.floor(to / cols) !== Math.floor(index / cols) ? dy : dx
+    downstream[index] = step + downstream[to]!
+  }
+
   const hollow = new Float32Array(count)
   for (let index = 0; index < count; index += 1) if (!outlet[index]) hollow[index] = Math.max(0, filled[index]! - ground[index]!)
-  return { cols, rows, cellArea: dx * dy, accumulation, hollow, building, drained, cells, pits }
+  return { cols, rows, cellArea: dx * dy, accumulation, hollow, building, downstream, drained, cells, pits }
 }
 
 export type RunoffSummary = {
@@ -200,6 +216,9 @@ export function runoffSummary(runoff: Runoff): RunoffSummary {
   }
   return { depressionShare: open ? hollows / open : 0, flowPathCells: paths, mainFlowPathCells: main, conserved: runoff.pits === 0 && Math.abs(runoff.drained - runoff.cells) < 0.5 }
 }
+
+/** Shown with the animated flow paths: the motion is direction only. */
+export const RUNOFF_MOTION_NOTE = 'The moving light shows which way water runs along each path. Its speed is for legibility, not a flow velocity.'
 
 /** What a cell is drawn as: 0 nothing, 1 depression, 2 flow path, 3 main flow path. Buildings are never drawn. */
 export function runoffClass(runoff: Runoff, index: number): 0 | 1 | 2 | 3 {

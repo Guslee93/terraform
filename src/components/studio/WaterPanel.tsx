@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { hazardFacts, type HazardKind, type Hazards } from '../../features/analysis/hazards'
-import { RUNOFF_COURTYARDS, RUNOFF_LEGEND, RUNOFF_LIMITS, RUNOFF_NOTE, type RunoffSummary } from '../../features/analysis/runoff'
+import { RUNOFF_COURTYARDS, RUNOFF_LEGEND, RUNOFF_LIMITS, RUNOFF_MOTION_NOTE, RUNOFF_NOTE, type RunoffSummary } from '../../features/analysis/runoff'
 import type { Vec2 } from '../../lib/coordinates'
 
 /** The mapped hazards that are about water. */
@@ -37,6 +37,7 @@ export function WaterPanel({ available, computing, summary, hazards, area }: {
           </ul>
           <p className="text-caption text-ink-secondary">{RUNOFF_NOTE}</p>
           <p className="text-caption text-ink-secondary">{RUNOFF_LIMITS}</p>
+          <p className="text-caption text-ink-secondary">{RUNOFF_MOTION_NOTE}</p>
           <p className="text-caption text-ink-secondary">{RUNOFF_COURTYARDS}</p>
           <p className="text-caption text-ink-secondary">A block you draw is a block in the model too: the paths go around it.</p>
           {summary && !summary.conserved && <p role="status" className="text-caption text-ink">The terrain could not be drained completely; treat the paths with extra care.</p>}

@@ -14,6 +14,6 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
     const runoff = computeRunoff(event.data.raster, event.data.footprints)
     const response: RunoffResponse = { runoff }
     // The typed arrays move to the main thread instead of being copied.
-    self.postMessage(response, [runoff.accumulation.buffer, runoff.hollow.buffer, runoff.building.buffer])
+    self.postMessage(response, [runoff.accumulation.buffer, runoff.hollow.buffer, runoff.building.buffer, runoff.downstream.buffer])
   }
 }
