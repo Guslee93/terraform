@@ -324,6 +324,14 @@
   -webkit-mask-image: var(--m); mask-image: var(--m); -webkit-mask-composite: source-over; mask-composite: add;
   background: rgb(255 255 255 / .06);
 }
+/* Milky blur: a soft, whitened smear that thickens towards the very edge and fades out inward. */
+.tf-glass-veil {
+  position: absolute; inset: 0;
+  -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
+  --m: linear-gradient(to bottom, #000, transparent calc(var(--glass-w) * 1.5), transparent calc(100% - var(--glass-w) * 1.5), #000), linear-gradient(to right, #000, transparent calc(var(--glass-w) * 1.5), transparent calc(100% - var(--glass-w) * 1.5), #000);
+  -webkit-mask-image: var(--m); mask-image: var(--m); -webkit-mask-composite: source-over; mask-composite: add;
+  background: linear-gradient(to bottom, rgb(255 255 255 / .42), transparent 14%, transparent 86%, rgb(255 255 255 / .42)), linear-gradient(to right, rgb(255 255 255 / .42), transparent 8%, transparent 92%, rgb(255 255 255 / .42));
+}
 /* Specular edge: bright where the light hits (top-left), dimmer opposite, plus an inner sheen. */
 .tf-glass-rim {
   position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
@@ -332,4 +340,4 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .tf-glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 3px 3px 10px rgb(255 255 255 / .55), inset -3px -3px 10px rgb(255 255 255 / .28); }
-@media (prefers-reduced-transparency: reduce) { .tf-glass-lens { -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce) { .tf-glass-lens, .tf-glass-veil { -webkit-backdrop-filter: none; backdrop-filter: none; } }

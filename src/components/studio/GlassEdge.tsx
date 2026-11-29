@@ -117,6 +117,7 @@ export function GlassEdge() {
         </filter>
       </svg>
       <span className="tf-glass-lens" />
+      <span className="tf-glass-veil" />
       <span className="tf-glass-rim" />
     </div>
   )
