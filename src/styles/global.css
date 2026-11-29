@@ -311,3 +311,24 @@
   from { transform: translate3d(0, 0, 0) scale(1); }
   to { transform: translate3d(6%, 4%, 0) scale(1.08); }
 }
+
+/* Glass rim around the studio viewport (experiment). The bending is a WebGL pass
+   (scene/GlassLensEffect.ts); these layers add the milky blur and the lit edge on top. */
+.tf-glass { --glass-w: 44px; border-radius: inherit; overflow: hidden; }
+/* Milky blur: a soft, whitened smear that thickens towards the very edge and fades out inward. */
+.tf-glass-veil {
+  position: absolute; inset: 0;
+  -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
+  --m: linear-gradient(to bottom, #000, transparent calc(var(--glass-w) * 1.5), transparent calc(100% - var(--glass-w) * 1.5), #000), linear-gradient(to right, #000, transparent calc(var(--glass-w) * 1.5), transparent calc(100% - var(--glass-w) * 1.5), #000);
+  -webkit-mask-image: var(--m); mask-image: var(--m); -webkit-mask-composite: source-over; mask-composite: add;
+  background: linear-gradient(to bottom, rgb(255 255 255 / .42), transparent 14%, transparent 86%, rgb(255 255 255 / .42)), linear-gradient(to right, rgb(255 255 255 / .42), transparent 8%, transparent 92%, rgb(255 255 255 / .42));
+}
+/* Specular edge: bright where the light hits (top-left), dimmer opposite, plus an inner sheen. */
+.tf-glass-rim {
+  position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: conic-gradient(from 0deg at 50% 50%, rgb(255 255 255 / .55), rgb(255 255 255 / .9) 40deg, rgb(255 255 255 / .35) 100deg, rgb(255 255 255 / .12) 160deg, rgb(255 255 255 / .55) 215deg, rgb(255 255 255 / .95) 300deg, rgb(255 255 255 / .55));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.tf-glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 3px 3px 10px rgb(255 255 255 / .55), inset -3px -3px 10px rgb(255 255 255 / .28); }
+@media (prefers-reduced-transparency: reduce) { .tf-glass-veil { -webkit-backdrop-filter: none; backdrop-filter: none; } }

@@ -36,7 +36,9 @@ jobs:
 
   e2e:
     name: Playwright (Chromium, ${{ matrix.shard }}/3)
-    runs-on: ubuntu-latest
+    # Pinned: on the Ubuntu 26.04 image `playwright install --with-deps` asks for font packages
+    # that release no longer ships (fonts-freefont-ttf, fonts-unifont, …) and the job fails before testing.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     needs: verify
     # The suite takes about 30 minutes on one runner; three shards keep each well inside the
