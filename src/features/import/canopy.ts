@@ -17,6 +17,8 @@ export type CanopyTree = [east: number, north: number, height: number, crown: nu
 
 /** Lower than this is shrubs, cars, fences and hedges. */
 export const MIN_TREE_HEIGHT = 3
+/** Taller than any Norwegian tree: a mast, a crane or a chimney. */
+export const MAX_TREE_HEIGHT = 60
 /** Mapped footprints are grown by this much: their edges and eaves sit outside the drawn outline. */
 const BUILDING_BUFFER_M = 1.5
 const MAX_CROWN_M = 8
@@ -148,6 +150,7 @@ export function detectTrees(surface: SurfaceRaster, ground: SurfaceRaster, frame
         if (r >= 0 && r < h && c >= 0 && c < w) height = Math.max(height, chm[r * w + c]!)
       }
     }
+    if (height > MAX_TREE_HEIGHT) continue
     const tree: CanopyTree = [round(x, 2), round(y, 2), round(height, 1), round(crown, 1)]
     trees.push(tree)
     const k = key(x, y)

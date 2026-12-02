@@ -66,6 +66,12 @@ describe('trees from the laser surface (ADR-0047)', () => {
     expect(detectTrees(surface, ground, SIZE, [])).toHaveLength(0)
   })
 
+  it('drops anything taller than a tree: a mast or a crane', () => {
+    const { surface, ground } = rasters([dome(0, 0, 75, 2), dome(30, 30, 12, 3)])
+    const trees = detectTrees(surface, ground, SIZE, [])
+    expect(trees.map((t) => Math.round(t[2]))).toEqual([12])
+  })
+
   it('treats missing data as ground', () => {
     const { surface, ground } = rasters([], true)
     expect(detectTrees(surface, ground, SIZE, [])).toEqual([])
