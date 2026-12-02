@@ -265,12 +265,12 @@ function ImageryCredits({ imagery }: { imagery: ReturnType<typeof useImagery> })
       {imagery.status === 'loading' && <p className="rounded-chip bg-surface/90 px-2 py-1 text-ink-secondary">Loading satellite imagery…</p>}
       {imagery.status === 'failed' && <p role="status" className="rounded-chip bg-surface/90 px-2 py-1 text-ink-secondary">{imagery.message}</p>}
       {imagery.status === 'ready' && (
-        <>
-          {/* Its own line, so long credits never push it under the compass. Clear space: 10 px
-              left/right/top, 5 px below; height 16–19 px (Google's rules). */}
+        <div className="flex items-end">
+          {/* Credits wrap within 30% of the width, so the logo stays in the corner, clear of the
+              compass. Clear space: 10 px left/right/top, 5 px below; height 16–19 px (Google's rules). */}
+          <p className="max-w-[min(26rem,30vw)] rounded-chip bg-surface/90 px-2 py-0.5 text-right text-ink-secondary">{imagery.credits}</p>
           {imagery.logo && <img src={imagery.logo.src} alt={imagery.logo.label} className="mx-[10px] mt-[10px] mb-[5px] h-[18px] w-auto" />}
-          <p className="max-w-[min(28rem,45vw)] rounded-chip bg-surface/90 px-2 py-0.5 text-right text-ink-secondary">{imagery.credits}</p>
-        </>
+        </div>
       )}
       {import.meta.env.DEV && imagery.status === 'ready' && (
         <p className="rounded-chip bg-surface/90 px-2 py-0.5 font-mono text-ink-secondary">dev · {imagery.tiles} tiles this site · {tilesThisSession()} this tab</p>
@@ -635,6 +635,8 @@ export function ViewportCanvas({
   const imagery = useImagery(sitePackage.terrain, origin, layers.terrain && layers.ground)
   // Exports leave Google's imagery out (ADR-0046 §6): the ground falls back to the land-cover tint.
   const drape = imagery.status === 'ready' && exportRequest === null ? imagery.drape : undefined
+  // Analysis captions sit above Google's logo and credits, which nothing may cover (ADR-0046 §6).
+  const captionStack = `pointer-events-none absolute inset-x-3 ${layers.terrain && layers.ground && imagery.status === 'ready' ? 'bottom-24' : 'bottom-14'} z-20 flex flex-col items-end gap-2`
   const initialPreset = manifest.cameraPresets.isometric
   // Fog, orbit limit and far plane were tuned for the curated sites (farthest preset ≈ 870 m).
   // Large imports put presets farther out: scale up so they stay reachable and out of the fog.
@@ -678,26 +680,26 @@ export function ViewportCanvas({
     >
       {windCircle && (
         // The wind claim stays visible with the wind layer even when the inspector group is closed (PRD R8).
-        <div className="pointer-events-none absolute inset-x-3 bottom-14 z-20 flex flex-col items-end gap-2">
+        <div className={captionStack}>
           {windShown.display === 'ratio' && <WindRampBar />}
           <p className="rounded-chip bg-surface/90 px-2 py-1 text-caption text-ink-secondary">{windCaption(windSettings.heightM, !!windFlow && !windField)}</p>
         </div>
       )}
       {runoff && (
         // The screening's claim stays on the map with its layer.
-        <div className="pointer-events-none absolute inset-x-3 bottom-14 z-20 flex flex-col items-end gap-2">
+        <div className={captionStack}>
           <p className="rounded-chip bg-surface/90 px-2 py-1 text-caption text-ink-secondary">{runoff.caption}</p>
         </div>
       )}
       {noise && (
         // The source, year and limitation stay on the map with the bands (feasibility 09 §2a).
-        <div className="pointer-events-none absolute inset-x-3 bottom-14 z-20 flex flex-col items-end gap-2">
+        <div className={captionStack}>
           <p className="rounded-chip bg-surface/90 px-2 py-1 text-caption text-ink-secondary">{noise.caption}</p>
         </div>
       )}
       {sunHours && (
         // The claim stays on the map with the layer, as the wind caption does.
-        <div className="pointer-events-none absolute inset-x-3 bottom-14 z-20 flex flex-col items-end gap-2">
+        <div className={captionStack}>
           {sunHours.result && <SunHoursRampBar possibleHours={sunHours.result.possibleHours} />}
           <p className="rounded-chip bg-surface/90 px-2 py-1 text-caption text-ink-secondary">{sunHours.computing ? 'Computing hours of direct sun…' : sunHoursDisclaimer(hasMeasuredHeights(manifest))}</p>
         </div>
