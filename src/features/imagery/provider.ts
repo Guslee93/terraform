@@ -42,19 +42,30 @@ function countTile() {
   try { sessionStorage.setItem(COUNT_KEY, String(tilesThisSession() + 1)) } catch { /* not counted */ }
 }
 
-export type Mosaic = { canvas: HTMLCanvasElement; range: TileRange; credits: string; tiles: number }
+export type MosaicPlan = { range: TileRange; credits: string }
+export type Mosaic = MosaicPlan & { canvas: HTMLCanvasElement; tiles: number }
 
-/**
- * Fetch the tiles over `bounds` and draw them into one canvas, in memory only.
- * The first refusal stops every download (no retry storm on a spent quota).
- */
-export async function loadMosaic(provider: ImageryProvider, bounds: LatLonBounds, signal: AbortSignal): Promise<Mosaic> {
+/** The deepest tiles over `bounds` that fit the caps, and the credits for them. Downloads no tile. */
+export async function planMosaic(provider: ImageryProvider, bounds: LatLonBounds, signal: AbortSignal, maxTiles?: number): Promise<MosaicPlan> {
   const deepest = await provider.prepare(bounds, MAX_ZOOM, signal)
   // Below this the tiles cannot show a building; the land-cover tint is the honest fallback.
   if (deepest.maxZoom < MIN_USEFUL_ZOOM) throw new ImageryError('failed', `No imagery deeper than zoom ${deepest.maxZoom} here.`)
-  const range = chooseZoom(bounds, deepest.maxZoom)
+  const range = chooseZoom(bounds, deepest.maxZoom, maxTiles)
   // The credits must name the sources of the tiles actually shown, so ask again at that zoom.
   const credits = range.z === MAX_ZOOM ? deepest.credits : (await provider.prepare(bounds, range.z, signal)).credits
+  return { range, credits }
+}
+
+/** Fetch the tiles over `bounds` and draw them into one canvas, in memory only. */
+export async function loadMosaic(provider: ImageryProvider, bounds: LatLonBounds, signal: AbortSignal): Promise<Mosaic> {
+  return drawMosaic(provider, await planMosaic(provider, bounds, signal), signal)
+}
+
+/**
+ * Fetch a plan's tiles and draw them into one canvas, in memory only.
+ * The first refusal stops every download (no retry storm on a spent quota).
+ */
+export async function drawMosaic(provider: ImageryProvider, { range, credits }: MosaicPlan, signal: AbortSignal): Promise<Mosaic> {
   const canvas = document.createElement('canvas')
   canvas.width = (range.x1 - range.x0 + 1) * TILE_PX
   canvas.height = (range.y1 - range.y0 + 1) * TILE_PX

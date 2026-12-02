@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { project } from '../import/projection'
 import type { TerrainData } from '../sites/package'
-import { chooseZoom, drapeUvs, mercatorPixel, terrainBounds, TILE_PX, tileCount } from './tiles'
+import { chooseZoom, drapeUvs, INSET_MARGIN_M, INSET_MAX_TILES, insetBounds, mercatorPixel, terrainBounds, TILE_PX, tileCount } from './tiles'
 
 // The curated compact-infill frame (public/sites/compact-infill): 40 × 47 grid, ±312 × ±367 m.
 const origin = { latitude: 59.9235, longitude: 10.758 }
@@ -76,5 +76,36 @@ describe('drape alignment (ADR-0046 §3)', () => {
       }
     }
     expect(worst).toBeLessThan(0.02)
+  })
+})
+
+describe('the sharper inset over the study area (ADR-0046 §11)', () => {
+  // The compact-infill study area (public/sites/compact-infill/study-area.json).
+  const studyArea = [[-95, -120], [95, -120], [95, 120], [-95, 120], [-95, -120]] as const
+
+  it('reaches zoom 19 for a curated site, inside its own tile cap', () => {
+    const range = chooseZoom(insetBounds(studyArea, terrain, origin), 19, INSET_MAX_TILES)
+    expect(range.z).toBe(19)
+    expect(tileCount(range)).toBeLessThanOrEqual(INSET_MAX_TILES)
+  })
+
+  it('covers the study area plus the margin', () => {
+    const bounds = insetBounds(studyArea, terrain, origin)
+    const [west, south] = project(bounds.south, bounds.west, origin.latitude, origin.longitude)
+    const [east, north] = project(bounds.north, bounds.east, origin.latitude, origin.longitude)
+    expect(west).toBeCloseTo(-95 - INSET_MARGIN_M, 0)
+    expect(east).toBeCloseTo(95 + INSET_MARGIN_M, 0)
+    expect(south).toBeCloseTo(-120 - INSET_MARGIN_M, 0)
+    expect(north).toBeCloseTo(120 + INSET_MARGIN_M, 0)
+  })
+
+  it('never reaches past the terrain', () => {
+    const huge = [[-5000, -5000], [5000, -5000], [5000, 5000], [-5000, 5000]] as const
+    expect(insetBounds(huge, terrain, origin)).toEqual(terrainBounds(terrain, origin))
+  })
+
+  it('falls back to the base zoom when the cap cannot hold zoom 19', () => {
+    // The whole curated frame at zoom 19 is ~380 tiles: over the cap, so no inset is worth fetching.
+    expect(chooseZoom(terrainBounds(terrain, origin), 19, INSET_MAX_TILES).z).toBeLessThan(19)
   })
 })
