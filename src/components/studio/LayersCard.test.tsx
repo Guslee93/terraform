@@ -19,20 +19,23 @@ describe('satellite image controls (ADR-0046 §12)', () => {
     expect(screen.queryByRole('slider', { name: 'Brightness' })).toBeNull()
   })
 
-  it('change brightness and saturation, and reset both', async () => {
+  it('change brightness, contrast, saturation and transparency, and reset all four', async () => {
     render(<Harness />)
-    const brightness = screen.getByRole('slider', { name: 'Brightness' })
-    const saturation = screen.getByRole('slider', { name: 'Saturation' })
-    expect(brightness).toHaveValue('100')
+    const sliders = {
+      Brightness: ['100', '120'],
+      Contrast: ['100', '130'],
+      Saturation: ['100', '40'],
+      Transparency: ['0', '60'],
+    } as const
+    for (const [name, [start]] of Object.entries(sliders)) expect(screen.getByRole('slider', { name })).toHaveValue(start)
     expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
 
-    fireEvent.change(brightness, { target: { value: '120' } })
-    fireEvent.change(saturation, { target: { value: '40' } })
-    expect(brightness).toHaveAttribute('aria-valuetext', '120 %')
-    expect(saturation).toHaveAttribute('aria-valuetext', '40 %')
+    for (const [name, [, moved]] of Object.entries(sliders)) {
+      fireEvent.change(screen.getByRole('slider', { name }), { target: { value: moved } })
+      expect(screen.getByRole('slider', { name })).toHaveAttribute('aria-valuetext', `${moved} %`)
+    }
 
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
-    expect(brightness).toHaveValue('100')
-    expect(saturation).toHaveValue('100')
+    for (const [name, [start]] of Object.entries(sliders)) expect(screen.getByRole('slider', { name })).toHaveValue(start)
   })
 })

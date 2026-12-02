@@ -12,8 +12,8 @@ import { sampleTerrainHeight, terrainHeightRange } from '../features/sites/geome
 import type { ContourSegment } from '../features/sites/contours'
 
 // Near-white ground; elevation tint stays under 4% so separation comes from light, not hue.
-const LOW_TERRAIN = new Color('#F7F4EF')
-const HIGH_TERRAIN = new Color('#EEEAE3')
+export const LOW_TERRAIN = new Color('#F7F4EF')
+export const HIGH_TERRAIN = new Color('#EEEAE3')
 
 export function createTerrainGeometry(terrain: TerrainData): BufferGeometry {
   const positions: number[] = []
@@ -244,14 +244,12 @@ export function createContextGeometry(buildings: readonly ContextBuilding[]): Bu
 /** Lift (m) that keeps contour lines just above the terrain surface they lie on. */
 const CONTOUR_LIFT = 0.15
 
-export function createContourGeometry(segments: readonly ContourSegment[]): BufferGeometry {
-  const positions: number[] = []
-  for (const [start, end] of segments) {
-    positions.push(start[0], start[2] + CONTOUR_LIFT, -start[1], end[0], end[2] + CONTOUR_LIFT, -end[1])
-  }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  return geometry
+/** Contour segments as scene-space point pairs for a wide `<Line segments>`. */
+export function contourLinePoints(segments: readonly ContourSegment[]): [number, number, number][] {
+  return segments.flatMap(([start, end]): [number, number, number][] => [
+    [start[0], start[2] + CONTOUR_LIFT, -start[1]],
+    [end[0], end[2] + CONTOUR_LIFT, -end[1]],
+  ])
 }
 
 /** Road ribbons sit this far (m) above the sampled ground so they never sink into the terrain. */

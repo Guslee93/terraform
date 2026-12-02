@@ -43,10 +43,10 @@ export function LayersCard({ manifest, layers, onToggleLayer, notes = {}, imager
   )
 }
 
-const LOOK_LABELS: Record<keyof ImageryLook, string> = { brightness: 'Brightness', saturation: 'Saturation' }
+const LOOK_LABELS: Record<keyof ImageryLook, string> = { brightness: 'Brightness', contrast: 'Contrast', saturation: 'Saturation', transparency: 'Transparency' }
 
 function ImageryLookControls({ look, onChange }: { look: ImageryLook; onChange: (look: ImageryLook) => void }) {
-  const changed = look.brightness !== DEFAULT_IMAGERY_LOOK.brightness || look.saturation !== DEFAULT_IMAGERY_LOOK.saturation
+  const changed = (Object.keys(DEFAULT_IMAGERY_LOOK) as (keyof ImageryLook)[]).some((key) => look[key] !== DEFAULT_IMAGERY_LOOK[key])
   return (
     <fieldset className="mt-3 border-t border-card-line pt-3">
       <legend className="sr-only">Satellite image</legend>

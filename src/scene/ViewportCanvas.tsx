@@ -4,7 +4,7 @@ import { WindRampBar } from './WindRampBar'
 import type { FootprintBuilding } from '../features/analysis/grid'
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Grid, OrbitControls } from '@react-three/drei'
+import { Grid, Line, OrbitControls } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { DoubleSide, EdgesGeometry, Float32BufferAttribute, MeshStandardMaterial, NeutralToneMapping, PMREMGenerator, Vector3, type WebGLProgramParametersWithUniforms } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -62,7 +62,7 @@ import { carveTerrainForWater, computeWaterSurfaces, type WaterSurface } from '.
 import { SceneErrorBoundary, SceneUnavailable } from './SceneErrorBoundary'
 import {
   createContextGeometry,
-  createContourGeometry,
+  contourLinePoints,
   createRoadGeometry,
   createTerrainGeometry,
   createTerrainGridGeometry,
@@ -161,6 +161,10 @@ const EDGE_THRESHOLD_DEG = 30
 const CONTOUR_INTERVAL_M = 1
 const CONTOUR_MAJOR_INTERVAL_M = 5
 const CONTOUR_MIN_RELIEF_M = 2
+/** Contour ink (ADR-0005 §4): light over the satellite photo, dark over the plain ground; major lines wider. */
+const CONTOUR_ON_PHOTO = { color: '#FFFFFF', minor: 0.45, major: 0.85 }
+const CONTOUR_ON_PAPER = { color: '#6E6D6A', minor: 0.3, major: 0.6 }
+const CONTOUR_WIDTH_PX = { minor: 1, major: 2 }
 
 type GroundHandlers = {
   onGroundClick?: (point: Vec2, elevation: number) => void
@@ -212,6 +216,8 @@ function TerrainMesh({
   useLayoutEffect(() => {
     uniforms.imageryBrightness.value = look.brightness
     uniforms.imagerySaturation.value = look.saturation
+    uniforms.imageryContrast.value = look.contrast
+    uniforms.imageryTransparency.value = look.transparency
   }, [uniforms, look])
   const onImageryCompile = useCallback((shader: WebGLProgramParametersWithUniforms) => patchImageryShader(shader, uniforms), [uniforms])
   const contours = useMemo(() => {
@@ -220,18 +226,18 @@ function TerrainMesh({
       max - min < CONTOUR_MIN_RELIEF_M
         ? { minor: [], major: [] }
         : contourSegments(terrain, CONTOUR_INTERVAL_M, CONTOUR_MAJOR_INTERVAL_M)
-    return { minor: createContourGeometry(minor), major: createContourGeometry(major) }
+    return { minor: contourLinePoints(minor), major: contourLinePoints(major) }
   }, [terrain])
+  // Contours read against what is under them: light over the photo, dark over the plain ground.
+  const contourInk = imagery && look.transparency < 0.5 ? CONTOUR_ON_PHOTO : CONTOUR_ON_PAPER
 
   useEffect(
     () => () => {
       geometry.dispose()
       grid.dispose()
       skirt.dispose()
-      contours.minor.dispose()
-      contours.major.dispose()
     },
-    [geometry, grid, skirt, contours],
+    [geometry, grid, skirt],
   )
 
   return (
@@ -264,12 +270,10 @@ function TerrainMesh({
       <mesh geometry={skirt} receiveShadow>
         <meshStandardMaterial color="#DCD8D1" roughness={1} metalness={0} side={DoubleSide} />
       </mesh>
-      <lineSegments geometry={contours.minor}>
-        <lineBasicMaterial color={EDGE_COLOR} transparent opacity={0.14} depthWrite={false} />
-      </lineSegments>
-      <lineSegments geometry={contours.major}>
-        <lineBasicMaterial color={EDGE_COLOR} transparent opacity={0.32} depthWrite={false} />
-      </lineSegments>
+      {(['minor', 'major'] as const).map((kind) => contours[kind].length > 0 && (
+        <Line key={kind} points={contours[kind]} segments color={contourInk.color} lineWidth={CONTOUR_WIDTH_PX[kind]}
+          transparent opacity={contourInk[kind]} depthWrite={false} />
+      ))}
       <lineSegments geometry={grid} visible={showGrid}>
         <lineBasicMaterial color="#7C8E7D" transparent opacity={0.22} depthWrite={false} />
       </lineSegments>

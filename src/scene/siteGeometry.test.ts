@@ -3,7 +3,7 @@ import { parseBuildings, type Road, type TerrainData } from '../features/sites/p
 import { EdgesGeometry } from 'three'
 import { roofBase } from './roofGeometry'
 import { roofSolarGeometry } from './RoofSolar'
-import { createContextGeometry, createRoadGeometry, createTerrainGeometry, drapePolyline, ROAD_LIFT } from './siteGeometry'
+import { contourLinePoints, createContextGeometry, createRoadGeometry, createTerrainGeometry, drapePolyline, ROAD_LIFT } from './siteGeometry'
 
 /** 20 × 20 m terrain rising 1 m per metre towards the east. */
 const RAMP: TerrainData = {
@@ -146,5 +146,17 @@ describe('createContextGeometry building ranges (ADR-0028 lift fading)', () => {
     expect(starts[2]! - starts[1]!).toBe(0) // the two-point footprint draws nothing
     expect(starts[1]! - starts[0]!).toBe(starts[3]! - starts[2]!) // two equal boxes, equal ranges
     expect(starts[3]).toBe(geometry.getAttribute('position').count)
+  })
+})
+
+describe('contourLinePoints', () => {
+  it('turns each ENU segment into a scene-space pair, just above the ground', () => {
+    const points = contourLinePoints([[[10, 20, 5], [12, 21, 5]]])
+    expect(points).toHaveLength(2)
+    expect(points[0]![0]).toBe(10)
+    expect(points[0]![1]).toBeGreaterThan(5)
+    expect(points[0]![1]).toBeLessThan(5.5)
+    expect(points[0]![2]).toBe(-20) // north is −z in the scene
+    expect(points[1]).toEqual([12, points[0]![1], -21])
   })
 })

@@ -40,6 +40,8 @@ Fallbacks: AO mounts only when the canvas is at least 640 px wide; until the chu
 
 Computed at runtime from the existing DTM grid by marching squares (`createContourSegments`, pure and tested). No package change. Interval 1 m minor / 5 m major, only drawn when the terrain relief is at least 2 m, so flat sites stay clean.
 
+*Amended 2 Dec 2026 (owner request, after the satellite imagery of ADR-0046):* the contours are wide screen-space lines (drei `Line`, 1 px minor, 2 px major) and take their ink from what lies under them — white over the satellite photo (45 % / 85 % opacity), dark grey over the plain ground (30 % / 60 %) — because the old 1 px grey at 14 % / 32 % vanished on the photo. Exports already hide wide lines in their geometry passes, where the old contours were white on white.
+
 ### 5. Roads and trees from cached OSM
 
 The cached raw sources (`data/raw/*.osm`, checksummed in `SHA256SUMS`) already contain `highway` ways and `natural=tree` nodes. `scripts/build_site_packages.py` emits two **additive** files per site, `roads.json` and `trees.json`, and the manifest gains optional `assetPaths.roads` / `assetPaths.trees`. Existing package files (`terrain.json`, `buildings.json`, `study-area.json`) must stay byte-identical — verified by `git diff --stat` after the offline rebuild. Packages without the optional files still validate (older packages keep working).
