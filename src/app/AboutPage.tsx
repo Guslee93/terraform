@@ -236,6 +236,12 @@ export function AboutPage() {
                 illustrative widths and sizes.
               </p>
               <p className="mt-3 text-body leading-relaxed text-ink-secondary">
+                An imported Norwegian site measures its trees instead, from Kartverket's laser data:
+                the surface model minus the terrain model, crowns over 3 m away from the mapped
+                buildings. Each tree's position, height and crown width are measured; its species is
+                not, and a small back-yard structure can read as a tree.
+              </p>
+              <p className="mt-3 text-body leading-relaxed text-ink-secondary">
                 Water is drawn as a surface that follows the mapped outline and the ground along
                 it, flat across its width. It is a simplified water level read from the
                 elevation model, not a surveyed water level or a river bed. An imported site

@@ -211,16 +211,19 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
   const hazardFailures = hazardResult?.failures ?? []
   // Trees found in the laser data replace mapped and illustrative ones: they carry a measured
   // position, height and crown (ADR-0047). Same placement rules: on ground, off buildings.
-  const laserTrees = surface && ground
-    ? placeTrees(dropTreesOnWater(detectTrees(surface,ground,frame.sizeMetres,drafts.map(d=>d.footprint)),context.areas),drafts,frame)
-    : []
+  // Trees are optional: a detection failure falls back to the mapped or illustrative ones.
+  let laserTrees: ReturnType<typeof detectTrees> = []
+  if (surface && ground) {
+    try { laserTrees = placeTrees(dropTreesOnWater(detectTrees(surface,ground,frame.sizeMetres,drafts.map(d=>d.footprint)),context.areas),drafts,frame) }
+    catch (error) { groundFailure = messageOf(error) }
+  }
   const treeSource: 'laser' | 'mapped' | 'illustrative' = laserTrees.length ? 'laser' : context.treesMapped ? 'mapped' : 'illustrative'
   const placedTrees = treeSource === 'laser' ? laserTrees : context.trees
   if (treeSource === 'illustrative') warnings.push({code:'trees-unavailable',message:context.trees.length
     ? `Trees are illustrative, not mapped positions (${context.treeFailure}): ${context.trees.length} placed on a grid in mapped woods (9 m), gardens (14 m), parks (16 m) and cemeteries (18 m).`
     : `No trees shown: ${context.treeFailure}, and the frame has no mapped woods, gardens, parks or cemeteries.`})
   if (treeSource === 'laser') warnings.push({code:'trees-measured',message:`${laserTrees.length} trees measured from Kartverket's laser data (surface model minus terrain model, crowns over 3 m, off the mapped buildings): position, height and crown are measured, species is not; a small back-yard structure can read as a tree.`})
-  if (surface && !ground && treeSource !== 'laser' && groundFailure) warnings.push({code:'trees-unavailable',message:`Trees could not be measured from the laser data (Kartverket terrain model: ${groundFailure}).`})
+  if (surface && treeSource !== 'laser' && groundFailure) warnings.push({code:'trees-unavailable',message:`Trees could not be measured from the laser data (Kartverket terrain model: ${groundFailure}).`})
   checkAbort(signal)
   const sitePackage = await step('assemble','SitePackage validation',async()=>{
     const {grid,provider} = sampled
@@ -266,7 +269,7 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
     if (water.source) sources.push({title:water.source.name,attribution:water.source.attribution,acquiredAt,...(water.source.url ? {url:water.source.url} : {}),...(water.source.license ? {license:water.source.license} : {})})
     if (provider) sources.push({title:provider.name,attribution:provider.attribution,acquiredAt,...(provider.url ? {url:provider.url} : {}),...(provider.license ? {license:provider.license} : {})})
     if ((measured || treeSource === 'laser') && roofs) sources.push({title:roofs.name,attribution:roofs.attribution,acquiredAt,url:roofs.url,license:roofs.license})
-    if (treeSource === 'laser') sources.push({title:'Kartverket terrain model (DTM)',attribution:'© Kartverket · CC BY 4.0',acquiredAt,url:KARTVERKET_DTM_URL,license:'CC BY 4.0'})
+    if (treeSource === 'laser') sources.push({title:'Kartverket laser trees (DOM − DTM)',attribution:'© Kartverket · CC BY 4.0',acquiredAt,url:KARTVERKET_DTM_URL,license:'CC BY 4.0'})
     const checksum = await sourceChecksum(tileBuffers,sampled.samples,signal)
     checkAbort(signal)
     const manifest = parseSiteManifest({

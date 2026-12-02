@@ -58,6 +58,10 @@ describe('layers of a package written before ADR-0032', () => {
     const terrarium: SiteSource = { title: 'AWS Terrain Tiles (Terrarium)', attribution: 'Mapzen Terrain Tiles', license: 'Multiple source licences', url: 'https://example.org', acquiredAt: '2026-11-15' }
     expect(layersFromSources([terrarium])).toEqual({ layers: [], unlisted: [terrarium] })
   })
+  it('reads the laser-trees source as the trees layer, not the terrain (ADR-0047)', () => {
+    const laser: SiteSource = { title: 'Kartverket laser trees (DOM − DTM)', attribution: '© Kartverket · CC BY 4.0', license: 'CC BY 4.0', url: 'https://wcs.geonorge.no/skwms1/wcs.hoyde-dtm-nhm-25833', acquiredAt: '2026-12-02T10:00:00Z' }
+    expect(layersFromSources([laser]).layers.map((layer) => layer.id)).toEqual(['trees'])
+  })
   it('reads an import surface-model source as the heights layer', () => {
     const dom: SiteSource = { title: 'Kartverket surface model (DOM)', attribution: '© Kartverket · CC BY 4.0', license: 'CC BY 4.0', url: 'https://wcs.geonorge.no/skwms1/wcs.hoyde-dom-nhm-25833', acquiredAt: '2026-11-15T10:00:00Z' }
     expect(layersFromSources([dom]).layers).toMatchObject([{ id: 'heights', attribution: '© Kartverket', retrieved: '2026-11-15' }])

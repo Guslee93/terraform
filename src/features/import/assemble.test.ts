@@ -76,6 +76,9 @@ it.each([
 })
 const levelSurface = (absolute: number): SurfaceSource => ({...kartverketSurface(),async fetchSurface(_bounds,pixels){
   return {width:pixels,height:pixels,heights:new Float32Array(pixels*pixels).fill(absolute)}
+},async fetchGround(_bounds,pixels){
+  // The same level as the surface: nothing stands on it, so no laser trees.
+  return {width:pixels,height:pixels,heights:new Float32Array(pixels*pixels).fill(absolute)}
 }})
 const osmXml = readFileSync(new URL('./__fixtures__/osm/frame.xml', import.meta.url),'utf8')
 const osmSource = (): OsmAreaSource => ({name:'OpenStreetMap API',attribution:'© OpenStreetMap contributors · ODbL 1.0',url:'https://api.openstreetmap.org/api/0.6',license:'ODbL 1.0',fetchArea:vi.fn(async()=>parseOsmXml(osmXml))})
@@ -146,7 +149,7 @@ it('measures trees from the laser surface and terrain models (ADR-0047)', async 
   }
   expect(result.warnings.some(w=>w.code==='trees-unavailable')).toBe(false)
   expect(result.warnings.find(w=>w.code==='trees-measured')?.message).toMatch(new RegExp(`^${spots.length} trees measured from Kartverket's laser data`))
-  expect(manifest.sources.map(source=>source.title)).toContain('Kartverket terrain model (DTM)')
+  expect(manifest.sources.map(source=>source.title)).toContain('Kartverket laser trees (DOM − DTM)')
   expect(manifest.simplified.some(line=>/crowns over 3 m found in Kartverket/.test(line))).toBe(true)
   expect(parseTrees({schemaVersion:1,siteId:manifest.id,trees}).trees).toEqual(trees)
 })
