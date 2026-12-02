@@ -5,12 +5,12 @@
  * draping, counting and falling back live here, so a Nordic orthophoto service is one more
  * provider, not a rewrite.
  */
-import { chooseZoom, TILE_PX, tileCount, type LatLonBounds, type TileRange } from './tiles'
+import { chooseZoom, MAX_ZOOM, TILE_PX, tileCount, type LatLonBounds, type TileRange } from './tiles'
 
 export type ImageryProvider = {
   id: string
-  /** Credit text for this area and the deepest zoom the provider has here. */
-  prepare(bounds: LatLonBounds, signal: AbortSignal): Promise<{ credits: string; maxZoom: number }>
+  /** Credit text for this area at this zoom, and the deepest zoom the provider has here. */
+  prepare(bounds: LatLonBounds, zoom: number, signal: AbortSignal): Promise<{ credits: string; maxZoom: number }>
   /** Fetch one tile. Throws ImageryError on refusal. */
   fetchTile(z: number, x: number, y: number, signal: AbortSignal): Promise<Blob>
   /** Logo the provider's terms require on screen. */
@@ -47,8 +47,10 @@ export type Mosaic = { canvas: HTMLCanvasElement; range: TileRange; credits: str
  * The first refusal stops every download (no retry storm on a spent quota).
  */
 export async function loadMosaic(provider: ImageryProvider, bounds: LatLonBounds, signal: AbortSignal): Promise<Mosaic> {
-  const { credits, maxZoom } = await provider.prepare(bounds, signal)
-  const range = chooseZoom(bounds, maxZoom)
+  const deepest = await provider.prepare(bounds, MAX_ZOOM, signal)
+  const range = chooseZoom(bounds, deepest.maxZoom)
+  // The credits must name the sources of the tiles actually shown, so ask again at that zoom.
+  const credits = range.z === MAX_ZOOM ? deepest.credits : (await provider.prepare(bounds, range.z, signal)).credits
   const canvas = document.createElement('canvas')
   canvas.width = (range.x1 - range.x0 + 1) * TILE_PX
   canvas.height = (range.y1 - range.y0 + 1) * TILE_PX

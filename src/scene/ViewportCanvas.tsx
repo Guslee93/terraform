@@ -189,8 +189,9 @@ function TerrainMesh({
     [landcover, terrain],
   )
   useEffect(() => () => landcoverTexture?.dispose(), [landcoverTexture])
-  // The drape's per-vertex UVs ride on the same mesh as a second set (texture.channel = 1).
-  useEffect(() => {
+  // The drape's per-vertex UVs ride on the same mesh as a second set (texture.channel = 1),
+  // attached before the frame that first draws the imagery material.
+  useLayoutEffect(() => {
     if (drape) geometry.setAttribute('uv1', new Float32BufferAttribute(drape.uvs, 2))
   }, [geometry, drape])
   const imagery = showGround && drape

@@ -39,8 +39,8 @@ export function googleSatellite(key: string): ImageryProvider {
   return {
     id: 'google',
     logo: { src: logoUrl, label: 'Google Maps' },
-    async prepare(b, signal) {
-      const q = new URLSearchParams({ session: await token(signal), key, zoom: '19', north: String(b.north), south: String(b.south), east: String(b.east), west: String(b.west) })
+    async prepare(b, zoom, signal) {
+      const q = new URLSearchParams({ session: await token(signal), key, zoom: String(zoom), north: String(b.north), south: String(b.south), east: String(b.east), west: String(b.west) })
       const res = await fetch(`${BASE}/tile/v1/viewport?${q}`, { signal })
       if (!res.ok) throw errorFor(res.status)
       const body = (await res.json()) as { copyright?: unknown; maxZoomRects?: Rect[] }
