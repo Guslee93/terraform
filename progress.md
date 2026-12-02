@@ -1490,3 +1490,9 @@ The owner accepted all eight recommendations (`docs/reviews/build-foundation-rep
 - Chromium confirmed bit-equivalent stack fields at both curated sites and on synthetic geometry with 2,000 buildings. The 31-slice synthetic stack took 12.68 s in TypeScript and 6.26 s in Wasm. Its eight-direction sweep took 10.17 s and 5.18 s respectively. The sweep matched finite sample bits and missing-cell positions.
 - Lint, the production build and all three production Chromium wind specs passed. The checkout-wide Vitest run had 12 import failures from the same missing PBF fixtures. The first analysis run exposed three tests that spy on the TypeScript kernel after constructing their runner. Fixed the default step to resolve the TypeScript function on each call, preserving those tests and the original default behavior.
 - Re-ran the full suite in an isolated copy of the current checkout with the three missing fixtures copied from HEAD. All 1,080 enabled tests passed, with four opt-in cases skipped. The original fixture deletions were preserved.
+
+## Session: 2026-12-02 — Misty viewport edge
+
+- Removed the liquid-glass rim from PR #31: the WebGL lens (`GlassLensEffect`), its `?glass=off` switch (`lib/glass.ts`) and the CSS veil and specular rim.
+- Added `ViewportMist`: haze in `--surface-viewport` that thickens towards the edge and corners, fractal-noise wisps (an inline SVG tile whose filter region is pinned to the tile so it repeats without a seam), and a 5 px edge blur that drops under `prefers-reduced-transparency`.
+- `npm run lint`, `npm run test` (1240 passed, 4 skipped) and `npm run build` pass. Checked in the browser on Compact Infill and Sloped Edge at 1440×900; satellite imagery was off locally (no key in the worktree).

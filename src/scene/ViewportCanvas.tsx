@@ -1,4 +1,3 @@
-import { glassEnabled } from '../lib/glass'
 import { WindHeatmap } from './WindHeatmap'
 import { RoofWind } from './RoofWind'
 import { WindRampBar } from './WindRampBar'
@@ -537,18 +536,16 @@ const SceneComposer = lazy(() => import('./SceneComposer'))
 /** Below this canvas width the scene renders without ambient occlusion (ADR-0005 §3). */
 const AO_MIN_WIDTH_PX = 640
 
-/** Ambient occlusion on wide canvases at the resolved profile's resolution (off on Low), plus the glass bezel. */
+/** Ambient occlusion on wide canvases at the resolved profile's resolution; off on Low. */
 function AmbientOcclusion({ profile, busy }: { profile: RenderProfile; busy: boolean }) {
   const wide = useThree((state) => state.size.width >= AO_MIN_WIDTH_PX)
-  const profileAo = RENDER_PROFILES[profile].ambientOcclusion
-  const ao = wide && profileAo ? profileAo : null
-  const glass = glassEnabled()
-  if (!ao && !glass) return null
+  const ao = RENDER_PROFILES[profile].ambientOcclusion
+  if (!wide || !ao) return null
   // If the composer cannot start, drop AO and keep R3F's own render loop.
   return (
     <SceneErrorBoundary fallback={null}>
       <Suspense fallback={null}>
-        <SceneComposer ao={ao} busy={busy} glass={glass} />
+        <SceneComposer ao={ao} busy={busy} />
       </Suspense>
     </SceneErrorBoundary>
   )
