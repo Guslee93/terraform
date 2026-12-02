@@ -52,7 +52,7 @@ counted, and removed when the context closes; this harness does not publish or r
 
 Every run measures these windows in sequence:
 
-1. **idle**: untouched studio, default Noise card open; includes initial settling.
+1. **idle**: untouched studio, no analysis card open (ADR-0026 §7; before 2026-12-02 the Noise card was open here); includes initial settling.
 2. **orbit**: mouse drag on the canvas along a time-based path that ends at the same point
    every run; no camera reset before it, so it starts from the settled 3D preset of the idle window.
 3. **sun**: open Sun; wait for no visible `Computing` or `Tracing where the water runs…` text for one second, bounded by 60 seconds.

@@ -68,7 +68,7 @@ test('the 3D view changes when Streets is toggled off then on', async ({ page })
 })
 
 test('the 3D view changes when Land cover is toggled off then on', async ({ page }) => {
-  // The default noise overlay covers the ground; Sun leaves the park tint in view.
+  // Sun leaves the park tint in view; a Wind or Noise overlay would cover the ground.
   await openStudioCanvas(page)
   await openAnalysis(page, 'Sun')
   await openGroup(page, 'Layers')

@@ -1,6 +1,6 @@
 # ADR-0026 — One card per analysis in the Parameters panel; the dock is gone
 
-- **Status:** Accepted (owner brief, 2026-11-13 — two annotated screenshots of the studio and the frame step)
+- **Status:** Accepted (owner brief, 2026-11-13 — two annotated screenshots of the studio and the frame step). §7 added 2026-12-02 at the owner's request: no card is open when the studio opens.
 - **Related:** ADR-0016 (studio v3 card layout — superseded in part), ADR-0020 (search → analyse → export), ADR-0021 (sun analyses), ADR-0006 (site import)
 - **Dependencies:** none added. No new package, route or service.
 
@@ -41,6 +41,10 @@ with that arrangement:
    was never framed, so its Back still goes to the site list.
 6. **The import shows a progress bar.** The six import steps stay listed; above them a determinate bar
    shows the share of steps that are settled, plus half for the step in flight.
+7. **No card is open at first.** The studio opens with every card closed, so the site is read on its
+   own ground (the satellite image where there is one, ADR-0046) before an analysis is laid over it.
+   Clicking a card opens its analysis; clicking it again closes it. Until 2026-12-02 the Noise card
+   opened with the studio, and its colours covered the satellite image.
 
 ## What moved where
 
