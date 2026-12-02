@@ -30,7 +30,7 @@ const STEPS: readonly { id: ImportStep; label: string; source: string }[] = [
   { id: 'water', label: 'Water outlines', source: 'OpenStreetMap' },
   { id: 'context', label: 'Streets and green space', source: 'OpenStreetMap' },
   { id: 'terrain', label: 'Terrain', source: 'Kartverket or AWS Terrain Tiles' },
-  { id: 'roofs', label: 'Roof shapes', source: 'Kartverket surface model (Norway only)' },
+  { id: 'roofs', label: 'Roofs and trees', source: 'Kartverket laser surface and terrain (Norway only)' },
   { id: 'assemble', label: 'Site package', source: 'Validated locally' },
 ]
 type StepState = 'waiting' | 'start' | 'done' | 'skipped' | 'failed'

@@ -91,22 +91,27 @@ export function illustrativeTrees(features: readonly TileFeature[], frame: Impor
   return points
 }
 
-/** Local ENU tree points inside the frame, off building footprints, deduplicated at 1 m, capped. */
-export function placeTrees(points: readonly Point2[], buildings: readonly BuildingDraft[], frame: ImportFrame): [number, number][] {
+/**
+ * Local ENU tree points inside the frame, off building footprints, deduplicated at 1 m, capped.
+ * A measured height and crown (laser trees, ADR-0047) ride along unchanged.
+ */
+export function placeTrees<T extends readonly [number, number, ...number[]]>(points: readonly T[], buildings: readonly BuildingDraft[], frame: ImportFrame): T[] {
   const [minX, minY, maxX, maxY] = frameBounds(frame).enu
   const boxes = buildings.map(({ footprint }) => {
     const xs = footprint.map((p) => p[0]), ys = footprint.map((p) => p[1])
     return { ring: footprint, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const }
   })
   const seen = new Set<string>()
-  const out: [number, number][] = []
-  for (const [x, y] of points) {
+  const out: T[] = []
+  for (const point of points) {
+    const [x, y] = point
     if (x < minX || x > maxX || y < minY || y > maxY) continue
     const key = `${Math.round(x)},${Math.round(y)}`
     if (seen.has(key)) continue
     if (boxes.some(({ box, ring }) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] && pointInPolygon([x, y], ring))) continue
     seen.add(key)
-    out.push([Number(x.toFixed(2)), Number(y.toFixed(2))])
+    // Same tuple, positions rounded to the centimetre.
+    out.push(point.map((value, index) => index < 2 ? Number(value.toFixed(2)) : value) as unknown as T)
   }
   // Over the cap, thin evenly: stopping at the first MAX_TREES would leave part of the frame bare.
   if (out.length <= MAX_TREES) return out

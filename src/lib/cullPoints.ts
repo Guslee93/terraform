@@ -10,12 +10,12 @@ import { pointInPolygon } from './polygon'
  * @param rings   — zero or more closed rings (closing vertex optional)
  * @returns       points that are outside every ring
  */
-export function pointsOutsideRings(
-  points: readonly Vec2[],
+export function pointsOutsideRings<T extends readonly [number, number, ...number[]]>(
+  points: readonly T[],
   rings: readonly (readonly Vec2[])[],
-): Vec2[] {
+): T[] {
   if (rings.length === 0) return [...points]
   return points.filter((point) =>
-    rings.every((ring) => !pointInPolygon(point, ring)),
+    rings.every((ring) => !pointInPolygon([point[0], point[1]], ring)),
   )
 }

@@ -103,6 +103,7 @@ export function parseLayers(value: unknown, path: string): LayerProvenance[] {
 
 /** The layers an older `sources` entry stands for, judged by its title. */
 function layersOf(source: SiteSource): LayerId[] {
+  if (/laser trees/i.test(source.title)) return ['trees']
   if (/surface model|\bDOM\b/i.test(source.title)) return ['heights']
   if (/terrain|elevation|høyde|DTM/i.test(source.title)) return ['terrain']
   return ['buildings', 'roads', 'trees', 'landcover']

@@ -16,7 +16,8 @@ import { frameBounds, validateFrame, type ImportFrame } from './frame'
 import { ringArea } from './geometry'
 import { abortable, checkAbort } from './request'
 import { fitRoof, roofSamplePoints } from './roofFit'
-import { sampleSurface, type SurfaceRaster, type SurfaceSource } from './surface'
+import { KARTVERKET_DTM_URL, sampleSurface, type SurfaceRaster, type SurfaceSource } from './surface'
+import { detectTrees } from './canopy'
 import { buildTerrainGrid, GRID_SIZE, terrainPoints, TerrainPolicyError, timeZoneFor, type TerrainGrid, type TerrainProvider, type TerrainSample } from './terrain'
 import { decodeTile, tileCover, type TileFeature, type TileSource } from './tiles'
 import { illustrativeTrees, mappedTrees, parseOsmTrees, placeTrees } from './trees'
@@ -25,7 +26,7 @@ import type { OsmAreaSource } from './osm'
 
 export type ImportStep = 'tiles' | 'buildings' | 'water' | 'context' | 'terrain' | 'roofs' | 'assemble'
 export type ImportWarning = {
-  code: 'terrain-estimated' | 'terrain-water' | 'terrain-river' | 'terrain-flat' | 'heights-estimated' | 'trees-unavailable' | 'roofs-flat' | 'water-coarse'
+  code: 'terrain-estimated' | 'terrain-water' | 'terrain-river' | 'terrain-flat' | 'heights-estimated' | 'trees-unavailable' | 'trees-measured' | 'roofs-flat' | 'water-coarse'
   message: string
 }
 export type ImportResult = { sitePackage: SitePackage; warnings: ImportWarning[]; timings: Record<ImportStep, number> }
@@ -141,9 +142,6 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
     return {roads:extractRoads(features,frame),areas: ground,
       trees: mapped.length ? mapped : placeTrees(dropTreesOnWater(illustrativeTrees(features,frame),ground),drafts,frame),treesMapped:mapped.length>0,treeFailure:failure}
   })
-  if (!context.treesMapped) warnings.push({code:'trees-unavailable',message:context.trees.length
-    ? `Trees are illustrative, not mapped positions (${context.treeFailure}): ${context.trees.length} placed on a grid in mapped woods (9 m), gardens (14 m), parks (16 m) and cemeteries (18 m).`
-    : `No trees shown: ${context.treeFailure}, and the frame has no mapped woods, gardens, parks or cemeteries.`})
   checkAbort(signal)
   const sampled = await step('terrain','Terrain providers',async()=>{
     const points = terrainPoints(frame)
@@ -178,11 +176,17 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
   checkAbort(signal)
   // Roof heights only make sense on terrain in the same vertical datum; a failed download keeps flat roofs.
   let surface: SurfaceRaster | null = null
+  let ground: SurfaceRaster | null = null
+  let groundFailure = ''
   const roofs = deps.roofs
   if (!roofs || !roofs.covers(frame.latitude,frame.longitude) || sampled.provider?.verticalDatum !== roofs.verticalDatum) {
     progress('roofs','skipped',roofs ? `${roofs.name}: no coverage on this terrain` : 'no surface model configured')
   } else {
-    try { surface = await step('roofs',roofs.name,()=>roofs.fetchSurface(frameBounds(frame).lonLat,frame.sizeMetres,signal)) }
+    // The ground model rides along for the trees (ADR-0047); losing it must not cost the roofs.
+    try { [surface,ground] = await step('roofs',roofs.name,()=>Promise.all([
+      roofs.fetchSurface(frameBounds(frame).lonLat,frame.sizeMetres,signal),
+      roofs.fetchGround ? roofs.fetchGround(frameBounds(frame).lonLat,frame.sizeMetres,signal).catch((error: unknown)=>{ groundFailure = messageOf(error); return null }) : null,
+    ])) }
     catch { checkAbort(signal) }
   }
   checkAbort(signal)
@@ -205,6 +209,22 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
   const parcelFailure = parcelResult?.failure ?? null
   const hazards: Hazards | null = hazardResult?.value ?? null
   const hazardFailures = hazardResult?.failures ?? []
+  // Trees found in the laser data replace mapped and illustrative ones: they carry a measured
+  // position, height and crown (ADR-0047). Same placement rules: on ground, off buildings.
+  // Trees are optional: a detection failure falls back to the mapped or illustrative ones.
+  let laserTrees: ReturnType<typeof detectTrees> = []
+  if (surface && ground) {
+    try { laserTrees = placeTrees(dropTreesOnWater(detectTrees(surface,ground,frame.sizeMetres,drafts.map(d=>d.footprint)),context.areas),drafts,frame) }
+    catch (error) { groundFailure = messageOf(error) }
+  }
+  const treeSource: 'laser' | 'mapped' | 'illustrative' = laserTrees.length ? 'laser' : context.treesMapped ? 'mapped' : 'illustrative'
+  const placedTrees = treeSource === 'laser' ? laserTrees : context.trees
+  if (treeSource === 'illustrative') warnings.push({code:'trees-unavailable',message:context.trees.length
+    ? `Trees are illustrative, not mapped positions (${context.treeFailure}): ${context.trees.length} placed on a grid in mapped woods (9 m), gardens (14 m), parks (16 m) and cemeteries (18 m).`
+    : `No trees shown: ${context.treeFailure}, and the frame has no mapped woods, gardens, parks or cemeteries.`})
+  if (treeSource === 'laser') warnings.push({code:'trees-measured',message:`${laserTrees.length} trees measured from Kartverket's laser data (surface model minus terrain model, crowns over 3 m, off the mapped buildings): position, height and crown are measured, species is not; a small back-yard structure can read as a tree.`})
+  if (surface && treeSource !== 'laser' && groundFailure) warnings.push({code:'trees-unavailable',message:`Trees could not be measured from the laser data (Kartverket terrain model: ${groundFailure}).`})
+  checkAbort(signal)
   const sitePackage = await step('assemble','SitePackage validation',async()=>{
     const {grid,provider} = sampled
     const absolute = grid?.absolute ?? Array<number>(GRID_SIZE*GRID_SIZE).fill(0)
@@ -241,14 +261,15 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
     const studyArea = parseStudyArea(wrap({label:'Study area — not a cadastral parcel',polygon:[[-studyHalf,-studyHalf],[studyHalf,-studyHalf],[studyHalf,studyHalf],[-studyHalf,studyHalf],[-studyHalf,-studyHalf]]}))
     const roads = parseRoads(wrap({roads:context.roads}))
     const landcover = parseLandCover(wrap({areas:context.areas}))
-    const trees = parseTrees(wrap({trees:context.trees}))
+    const trees = parseTrees(wrap({trees:placedTrees}))
     const diagonal = Math.hypot(studyHalf*2,studyHalf*2), distance = diagonal*1.7, direction = Math.sqrt(1+1.15**2+1)
     const preset = (position: Vec3Tuple,target: Vec3Tuple = [0,0,8],fov = 32): CameraPreset => ({position,target,projection:'perspective',fov})
     const acquiredAt = new Date().toISOString()
     const sources: SiteSource[] = [{title:deps.tiles.name,attribution:deps.tiles.attribution,acquiredAt,...(deps.tiles.url ? {url:deps.tiles.url} : {}),...(deps.tiles.license ? {license:deps.tiles.license} : {})}]
     if (water.source) sources.push({title:water.source.name,attribution:water.source.attribution,acquiredAt,...(water.source.url ? {url:water.source.url} : {}),...(water.source.license ? {license:water.source.license} : {})})
     if (provider) sources.push({title:provider.name,attribution:provider.attribution,acquiredAt,...(provider.url ? {url:provider.url} : {}),...(provider.license ? {license:provider.license} : {})})
-    if (measured && roofs) sources.push({title:roofs.name,attribution:roofs.attribution,acquiredAt,url:roofs.url,license:roofs.license})
+    if ((measured || treeSource === 'laser') && roofs) sources.push({title:roofs.name,attribution:roofs.attribution,acquiredAt,url:roofs.url,license:roofs.license})
+    if (treeSource === 'laser') sources.push({title:'Kartverket laser trees (DOM − DTM)',attribution:'© Kartverket · CC BY 4.0',acquiredAt,url:KARTVERKET_DTM_URL,license:'CC BY 4.0'})
     const checksum = await sourceChecksum(tileBuffers,sampled.samples,signal)
     checkAbort(signal)
     const manifest = parseSiteManifest({
@@ -285,9 +306,11 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
         water.source
           ? 'Water outlines are the OpenStreetMap geometry for the frame, clipped to it; a watercourse mapped as a line is drawn as a ribbon of an illustrative width and the water bed is not modelled.'
           : 'Water outlines are the generalised map-tile geometry, not the mapped outline; the water bed is not modelled.',
-        context.treesMapped
-          ? 'Trees are the OpenStreetMap positions of the frame.'
-          : 'Trees are placed on a grid in the mapped woods, gardens, parks and cemeteries; they are not mapped positions.',
+        treeSource === 'laser'
+          ? `Trees are the ${laserTrees.length} crowns over 3 m found in Kartverket's 1 m laser data (surface model minus terrain model, off the mapped buildings): position, height and crown radius are measured; a small back-yard structure can read as a tree.`
+          : treeSource === 'mapped'
+            ? 'Trees are the OpenStreetMap positions of the frame.'
+            : 'Trees are placed on a grid in the mapped woods, gardens, parks and cemeteries; they are not mapped positions.',
         'Study area is the frame inset 15% on every side. Constraints 18 m / 4 m are illustrative defaults, not regulations; absent-constraint schema deferred.',
         'Road widths are illustrative; tunnels omitted; buffered road runs deduplicated within 0.5 m by class. Land-cover fragments may overlap; holes omitted.',
         'Time zone uses approximate country bounding boxes; border regions may be misclassified.',

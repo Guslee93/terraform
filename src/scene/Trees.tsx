@@ -4,16 +4,13 @@ import { sampleTerrainHeight } from '../features/sites/geometry'
 import type { SitePackage } from '../features/sites/package'
 import { dropTreesOnWater } from '../features/sites/treePlacement'
 import { createBranchGeometry, createCanopyGeometry, createSimpleCanopyGeometry, FOLIAGE_VARIANTS } from './foliage'
-import { TREE_TINTS, treeVariant, type TreeShape, type TreeVariant } from './treeVariants'
+import { TREE_TINTS, treeFrame, type TreeFrame, type TreeShape } from './treeVariants'
 import { pointsOutsideRings } from '../lib/cullPoints'
 import type { Vec2 } from '../lib/coordinates'
 
-/** Illustrative sizes (m) before the per-tree scale; OSM gives positions only. */
-const CANOPY_RADIUS = 2.3
-const TRUNK_HEIGHT = 2.8
 const SHAPES: readonly TreeShape[] = ['round', 'tall']
 
-type Placed = TreeVariant & { east: number; north: number; ground: number }
+type Placed = TreeFrame & { east: number; north: number; ground: number }
 type GeometryPair = {
   shape: TreeShape
   variant: number
@@ -40,45 +37,26 @@ function TreeInstances({
     const canopy = canopyRef.current
     const branches = branchRef.current
     if (!canopy) return
-    if (!branches) {
-      const placer = new Object3D()
-      const color = new Color()
-      trees.forEach((tree, index) => {
-        placer.position.set(tree.east, tree.ground + (TRUNK_HEIGHT + CANOPY_RADIUS * 0.75) * tree.scale, -tree.north)
-        placer.rotation.set(0, tree.rotation, 0)
-        placer.scale.setScalar(CANOPY_RADIUS * tree.scale)
-        placer.updateMatrix()
-        canopy.setMatrixAt(index, placer.matrix)
-        canopy.setColorAt(index, color.set(TREE_TINTS[tree.tint] ?? TREE_TINTS[0]))
-      })
-      canopy.instanceMatrix.needsUpdate = true
-      if (canopy.instanceColor) canopy.instanceColor.needsUpdate = true
-      canopy.computeBoundingSphere()
-      return
-    }
     const placer = new Object3D()
     const color = new Color()
     trees.forEach((tree, index) => {
-      placer.position.set(
-        tree.east,
-        tree.ground + (TRUNK_HEIGHT + CANOPY_RADIUS * 0.75) * tree.scale,
-        -tree.north,
-      )
+      placer.position.set(tree.east, tree.ground + tree.canopyY, -tree.north)
       placer.rotation.set(0, tree.rotation, 0)
-      placer.scale.setScalar(CANOPY_RADIUS * tree.scale)
+      placer.scale.set(...tree.canopyScale)
       placer.updateMatrix()
       canopy.setMatrixAt(index, placer.matrix)
       canopy.setColorAt(index, color.set(TREE_TINTS[tree.tint] ?? TREE_TINTS[0]))
-
+      if (!branches) return
       placer.position.set(tree.east, tree.ground, -tree.north)
-      placer.scale.setScalar(TRUNK_HEIGHT * tree.scale)
+      placer.scale.setScalar(tree.branchScale)
       placer.updateMatrix()
       branches.setMatrixAt(index, placer.matrix)
     })
     canopy.instanceMatrix.needsUpdate = true
     if (canopy.instanceColor) canopy.instanceColor.needsUpdate = true
-    branches.instanceMatrix.needsUpdate = true
     canopy.computeBoundingSphere()
+    if (!branches) return
+    branches.instanceMatrix.needsUpdate = true
     branches.computeBoundingSphere()
   }, [trees])
 
@@ -104,7 +82,7 @@ function TreeInstances({
   )
 }
 
-/** OSM tree points as instanced leaf clusters; size and form are illustrative only. */
+/** Trees as instanced leaf clusters: measured size for laser trees (ADR-0047), illustrative otherwise. */
 export function Trees({
   sitePackage,
   exclude,
@@ -144,11 +122,11 @@ export function Trees({
     // the rule existed and still saved in the browser.
     const onGround = dropTreesOnWater(trees, landcover)
     const visible = exclude ? pointsOutsideRings(onGround, exclude) : onGround
-    const placed: Placed[] = visible.map(([east, north]) => ({
-      east,
-      north,
-      ground: sampleTerrainHeight(terrain, east, north),
-      ...treeVariant(east, north),
+    const placed: Placed[] = visible.map((tree) => ({
+      east: tree[0],
+      north: tree[1],
+      ground: sampleTerrainHeight(terrain, tree[0], tree[1]),
+      ...treeFrame(tree),
     }))
     return geometries.map((geometry) => ({
       geometry,
