@@ -17,9 +17,12 @@ export interface SurfaceSource {
   verticalDatum: string
   covers(lat: number, lon: number): boolean
   fetchSurface(bounds: readonly [west: number, south: number, east: number, north: number], pixels: number, signal?: AbortSignal): Promise<SurfaceRaster>
+  /** The bare-ground model on the same grid, so surface minus ground is what stands on it (ADR-0047). */
+  fetchGround?(bounds: readonly [west: number, south: number, east: number, north: number], pixels: number, signal?: AbortSignal): Promise<SurfaceRaster>
 }
 
 export const KARTVERKET_DOM_URL = 'https://wcs.geonorge.no/skwms1/wcs.hoyde-dom-nhm-25833'
+export const KARTVERKET_DTM_URL = 'https://wcs.geonorge.no/skwms1/wcs.hoyde-dtm-nhm-25833'
 export const SURFACE_MAX_PIXELS = 800
 
 /**
@@ -89,18 +92,22 @@ export function sampleSurface(raster: SurfaceRaster, frameSize: number, x: numbe
   return value === undefined || Number.isNaN(value) ? null : value
 }
 
+/** One float raster from Kartverket's height WCS; same bounds and size give the same grid. */
+async function kartverketRaster(base: string, coverage: string, label: string, bounds: readonly number[], pixels: number, signal?: AbortSignal): Promise<SurfaceRaster> {
+  checkAbort(signal)
+  const size = Math.max(16, Math.min(SURFACE_MAX_PIXELS, Math.round(pixels)))
+  const query = `service=WCS&version=1.0.0&request=GetCoverage&coverage=${coverage}&crs=EPSG:4326&bbox=${bounds.map((value) => value.toFixed(8)).join(',')}&width=${size}&height=${size}&format=GeoTIFF`
+  const raster = decodeFloatTiff(await requestBytes(`${base}?${query}`, label, signal))
+  if (raster.width !== size || raster.height !== size) throw new Error(`${label}: raster size mismatch`)
+  return raster
+}
+
 export function kartverketSurface(): SurfaceSource {
   return {
     name: 'Kartverket surface model (DOM)', attribution: '© Kartverket · CC BY 4.0', url: KARTVERKET_DOM_URL, license: 'CC BY 4.0', verticalDatum: 'NN2000',
     // Same coverage hint as the Kartverket terrain provider; outside Norway the raster is empty.
     covers: (lat, lon) => lat >= 57.9 && lat <= 71.5 && lon >= 4 && lon <= 31.5,
-    async fetchSurface(bounds, pixels, signal) {
-      checkAbort(signal)
-      const size = Math.max(16, Math.min(SURFACE_MAX_PIXELS, Math.round(pixels)))
-      const query = `service=WCS&version=1.0.0&request=GetCoverage&coverage=nhm_dom_topo_25833&crs=EPSG:4326&bbox=${bounds.map((value) => value.toFixed(8)).join(',')}&width=${size}&height=${size}&format=GeoTIFF`
-      const raster = decodeFloatTiff(await requestBytes(`${KARTVERKET_DOM_URL}?${query}`, 'Kartverket surface model', signal))
-      if (raster.width !== size || raster.height !== size) throw new Error('Kartverket surface model: raster size mismatch')
-      return raster
-    },
+    fetchSurface: (bounds, pixels, signal) => kartverketRaster(KARTVERKET_DOM_URL, 'nhm_dom_topo_25833', 'Kartverket surface model', bounds, pixels, signal),
+    fetchGround: (bounds, pixels, signal) => kartverketRaster(KARTVERKET_DTM_URL, 'nhm_dtm_topo_25833', 'Kartverket terrain model', bounds, pixels, signal),
   }
 }

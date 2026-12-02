@@ -103,7 +103,7 @@ export function isSimpleRing(points: readonly Vec2[]): boolean {
   return true
 }
 
-export function pointInPolygon(point: Vec2, polygon: readonly Vec2[]): boolean {
+export function pointInPolygon(point: readonly [number, number, ...number[]], polygon: readonly Vec2[]): boolean {
   let inside = false
   for (let index = 0, previous = polygon.length - 1; index < polygon.length; previous = index++) {
     const a = polygon[index]

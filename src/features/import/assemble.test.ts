@@ -115,6 +115,40 @@ it('measures roofs from a surface model on matching terrain and says so (ADR-002
   expect(manifest.sources.map(source=>source.title)).toContain('Kartverket surface model (DOM)')
   expect(parseBuildings(buildings).buildings).toHaveLength(buildings.buildings.length)
 })
+it('measures trees from the laser surface and terrain models (ADR-0047)', async () => {
+  vi.stubGlobal('fetch',vi.fn(()=>{throw new Error('Tests must not use the network')}))
+  const base=await importSite(grunerlokka,{tiles:fixtureTiles,terrain:[fixtureTerrain(grunerlokkaTerrain)]})
+  const blocked=[...base.sitePackage.buildings.buildings.map(b=>b.footprint),...base.sitePackage.landcover.filter(a=>a.kind==='water').map(a=>a.ring)]
+  // Crown spots on a 40 m grid with nothing built or wet within 6 m of them.
+  const spots: [number,number][]=[]
+  for (let x=-160;x<=160;x+=40) for (let y=-160;y<=160;y+=40) {
+    const around=Array.from({length:12},(_,k)=>[x+6*Math.cos(k*Math.PI/6),y+6*Math.sin(k*Math.PI/6)] as const)
+    if (!blocked.some(ring=>[[x,y] as const,...around].some(p=>pointInPolygon(p,ring)))) spots.push([x,y])
+  }
+  expect(spots.length).toBeGreaterThan(3)
+  const size=grunerlokka.sizeMetres, ground=30
+  const raster=(pixels: number,crowns: boolean)=>{
+    const heights=new Float32Array(pixels*pixels).fill(ground)
+    if (crowns) for (let row=0;row<pixels;row++) for (let col=0;col<pixels;col++) {
+      const x=-size/2+(col+0.5)*size/pixels, y=size/2-(row+0.5)*size/pixels
+      for (const [sx,sy] of spots) { const d=Math.hypot(x-sx,y-sy); if (d<3.6) heights[row*pixels+col]=Math.max(heights[row*pixels+col]!,ground+12-6*(d/3)**2) }
+    }
+    return {width:pixels,height:pixels,heights}
+  }
+  const laser: SurfaceSource={...kartverketSurface(),async fetchSurface(_b,pixels){return raster(pixels,true)},async fetchGround(_b,pixels){return raster(pixels,false)}}
+  const result=await importSite(grunerlokka,{tiles:fixtureTiles,terrain:[fixtureTerrain(grunerlokkaTerrain)],roofs:laser})
+  const {trees,manifest}=result.sitePackage
+  expect(trees).toHaveLength(spots.length)
+  for (const [sx,sy] of spots) {
+    const tree=trees.find(t=>Math.hypot(t[0]-sx,t[1]-sy)<1.5)
+    expect(tree?.length).toBe(4)
+    expect(tree?.[2]).toBeCloseTo(12,0)
+  }
+  expect(result.warnings.some(w=>w.code==='trees-unavailable')).toBe(false)
+  expect(manifest.sources.map(source=>source.title)).toContain('Kartverket terrain model (DTM)')
+  expect(manifest.simplified.some(line=>/crowns over 3 m found in Kartverket/.test(line))).toBe(true)
+  expect(parseTrees({schemaVersion:1,siteId:manifest.id,trees}).trees).toEqual(trees)
+})
 it('keeps flat estimated roofs when the surface model fails, shows ground, or sits on another datum', async () => {
   vi.stubGlobal('fetch',vi.fn(()=>{throw new Error('Tests must not use the network')}))
   const base=await importSite(grunerlokka,{tiles:fixtureTiles,terrain:[fixtureTerrain(grunerlokkaTerrain)]})

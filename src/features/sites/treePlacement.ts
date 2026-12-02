@@ -1,4 +1,3 @@
-import type { Vec2 } from '../../lib/coordinates'
 import { pointInPolygon } from '../../lib/polygon'
 import type { LandCoverArea } from './package'
 
@@ -21,7 +20,7 @@ import type { LandCoverArea } from './package'
  * Dropping the tree is the honest fix. Moving it would invent a position the data does not
  * have, and the studio already says where its trees come from.
  */
-export function dropTreesOnWater<T extends Vec2>(trees: readonly T[], areas: readonly LandCoverArea[]): T[] {
+export function dropTreesOnWater<T extends readonly [number, number, ...number[]]>(trees: readonly T[], areas: readonly LandCoverArea[]): T[] {
   const water = areas.filter((area) => area.kind === 'water')
   if (!water.length) return [...trees]
   // A bounding-box test first: a harbour ring can carry hundreds of vertices and most trees
@@ -38,5 +37,5 @@ export function dropTreesOnWater<T extends Vec2>(trees: readonly T[], areas: rea
   })
   return trees.filter((tree) => !boxes.some(({ ring, box }) =>
     tree[0] >= box[0] && tree[0] <= box[2] && tree[1] >= box[1] && tree[1] <= box[3]
-    && pointInPolygon(tree, ring)))
+    && pointInPolygon([tree[0], tree[1]], ring)))
 }

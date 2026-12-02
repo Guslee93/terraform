@@ -77,10 +77,16 @@ export type RoadsData = {
   roads: Road[]
 }
 
+/**
+ * A tree position, with its measured height above ground and crown radius (m) when it was found
+ * in laser data (ADR-0047); OpenStreetMap and illustrative trees carry a position only.
+ */
+export type TreeTuple = Vec2Tuple | readonly [east: number, north: number, height: number, crown: number]
+
 export type TreesData = {
   schemaVersion: 1
   siteId: string
-  trees: Vec2Tuple[]
+  trees: TreeTuple[]
 }
 
 /**
@@ -180,6 +186,16 @@ function asVec2(value: unknown, path: string): Vec2Tuple {
   const array = asArray(value, path)
   if (array.length !== 2) fail(path, 'expected [east, north]')
   return [asNumber(array[0], `${path}[0]`), asNumber(array[1], `${path}[1]`)]
+}
+
+function asTree(value: unknown, path: string): TreeTuple {
+  const array = asArray(value, path)
+  if (array.length === 2) return asVec2(array, path)
+  if (array.length !== 4) fail(path, 'expected [east, north] or [east, north, height, crown]')
+  const [east, north] = asVec2(array.slice(0, 2), path)
+  const height = asNumber(array[2], `${path}[2]`), crown = asNumber(array[3], `${path}[3]`)
+  if (height <= 0 || height > 80 || crown <= 0 || crown > 20) fail(path, 'tree size out of range')
+  return [east, north, height, crown]
 }
 
 function asClosedRing(value: unknown, path: string): Vec2Tuple[] {
@@ -355,7 +371,7 @@ export function parseTrees(value: unknown): TreesData {
   return {
     schemaVersion: 1,
     siteId: asString(root.siteId, 'trees.siteId'),
-    trees: trees.map((point, index) => asVec2(point, `trees.trees[${index}]`)),
+    trees: trees.map((point, index) => asTree(point, `trees.trees[${index}]`)),
   }
 }
 
