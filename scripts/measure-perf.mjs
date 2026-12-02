@@ -254,7 +254,7 @@ async function runSite(browser, base, site, run) {
     if (gpu === null || result.softwareRenderer) console.error(`${site} run ${run}: NOT a valid baseline (${gpu ?? 'GPU unknown'})`)
     for (const state of states) {
       try {
-        if (state === 'idle' || state === 'orbit') await expect(page.getByTestId('analysis-card-noise')).toHaveAttribute('aria-expanded', 'true')
+        if (state === 'idle' || state === 'orbit') await expect(page.locator('[data-testid^="analysis-card-"][aria-expanded="true"]')).toHaveCount(0)
         // Every window except the orbit starts from the same view: the 3D preset, settled.
         if (state !== 'orbit') {
           const preset = page.getByRole('button', { name: '3D', exact: true })

@@ -146,7 +146,8 @@ export function StudioShell({
     parcels: false,
   })
   // The open analysis card is the analysis on the map (ADR-0026): Wind, Noise and Sun hours colour the ground.
-  const [activeCard, setActiveCard] = useState<AnalysisId | null>('noise')
+  // None is open at first, so the site is read on its own ground before any analysis is laid over it.
+  const [activeCard, setActiveCard] = useState<AnalysisId | null>(null)
   // The play/pause control lives in the open Sun card, so closing the card stops playback.
   const { setPlaying: setSunPlaying } = playback
   useEffect(() => { if (activeCard !== 'sun') setSunPlaying(false) }, [activeCard, setSunPlaying])
