@@ -1,6 +1,6 @@
 # ADR-0046 — Google satellite imagery on the terrain
 
-**Status:** Accepted · 2 Dec 2026
+**Status:** Accepted · 2 Dec 2026. §11 (sharper inset) and §12 (brightness and saturation) added 2 Dec 2026 at the owner's request.
 **Context:** Owner request: sharp satellite imagery on the ground, readable at building scale. Supersedes the "wait for Kartverket" hold on keyed commercial sources (Norge i bilder can still be added later as a second provider).
 
 ## Decision
@@ -22,10 +22,13 @@
 8. **No key, no imagery.** Without a key — and in unit tests and Playwright runs (`navigator.webdriver`) — the ground is exactly what it was. Tests never call Google.
 9. **Failure is calm.** A 403/429 or any failure stops all downloads, keeps the land-cover tint, and shows one line: imagery unavailable. A 401/403 first retries once with a fresh session.
 10. **Cost evidence.** Development builds count tiles per page session (and per site) in the console and in a small corner readout. Free tier: 100,000 2D tiles a month, then USD 0.60 per 1,000; default quota 15,000 a day, 6,000 a minute.
+11. **A sharper inset over the site.** Once the base image is on screen, a second mosaic covers the study area plus 50 m at the deepest zoom that fits 4096 px and **150 tiles** — zoom 19 (~0.15 m/px) over both curated sites, about 50–100 tiles. It is fetched only when it is deeper than the base, so a large import (whose study area does not fit the cap at a deeper zoom) keeps the one base mosaic. The terrain material samples both textures and takes the inset wherever the inset's own per-vertex UVs (§3) fall inside it; one mesh, so every analysis overlay is unchanged. The credits shown are the base's and the inset's, each named once. If the inset fails, the base stays and nothing is said: the site is only less sharp.
+12. **Brightness and saturation.** Two sliders in the Layers card (brightness 60–140 %, saturation 0–150 %, reset to 100 %) adjust the image as the GPU draws it, from shader uniforms — no tile is fetched again and nothing is stored. They show only while the image is on screen, so they are never inert. Checked against the Google Maps Platform Terms (§3.2.3) and the Map Tiles policies on 2 Dec 2026: neither forbids adjusting how the imagery looks on screen; both forbid creating content from it (§6 is unchanged). The ranges are mild on purpose — an adjustment, not a restyle — and the logo and credits are never adjusted. Google's brand guidelines ask that published images not "significantly alter" its imagery: keep edits subtle in screenshots that leave the studio.
 
 ## Consequences
 
 - A live, keyed, metered source in the studio — the first. Quota exhaustion degrades to the old ground, never to an error.
 - No new dependency.
 - Tall buildings look "leaned" in the imagery (satellite photos are off-nadir); footprints and roofs will not coincide for towers. This is the photo, not an alignment error.
-- Not done yet: a zoom-19 inset for the analysis circle; a user switch between imagery and the land-cover tint; the Nordic providers.
+- A curated site now costs about 90 base tiles plus 50–100 inset tiles per visit.
+- Not done yet: a user switch between imagery and the land-cover tint; the Nordic providers.

@@ -16,6 +16,10 @@ export const MAX_MOSAIC_PX = 4096
 export const MAX_TILES = 300
 /** Deepest zoom we ever ask for, whatever the provider offers. */
 export const MAX_ZOOM = 19
+/** The sharper inset reaches this far past the study area, so the streets beside the site are sharp too. */
+export const INSET_MARGIN_M = 50
+/** Cap on the inset's own tiles: a large import keeps the one base mosaic rather than doubling its cost. */
+export const INSET_MAX_TILES = 150
 
 export type LatLonBounds = { south: number; west: number; north: number; east: number }
 export type Origin = { latitude: number; longitude: number }
@@ -31,15 +35,29 @@ export function mercatorPixel(lat: number, lon: number, z: number): [number, num
   ]
 }
 
-/** The latitude/longitude box around the terrain grid. */
-export function terrainBounds(terrain: TerrainData, origin: Origin): LatLonBounds {
-  const corners = [
-    [terrain.minX, terrain.minY], [terrain.maxX, terrain.minY],
-    [terrain.minX, terrain.maxY], [terrain.maxX, terrain.maxY],
-  ].map(([e, n]) => unproject(e!, n!, origin.latitude, origin.longitude))
+/** The latitude/longitude box around an ENU box (metres). */
+function enuBoxBounds(minX: number, minY: number, maxX: number, maxY: number, origin: Origin): LatLonBounds {
+  const corners = [[minX, minY], [maxX, minY], [minX, maxY], [maxX, maxY]]
+    .map(([e, n]) => unproject(e!, n!, origin.latitude, origin.longitude))
   const lats = corners.map(([lat]) => lat)
   const lons = corners.map(([, lon]) => lon)
   return { south: Math.min(...lats), north: Math.max(...lats), west: Math.min(...lons), east: Math.max(...lons) }
+}
+
+/** The latitude/longitude box around the terrain grid. */
+export function terrainBounds(terrain: TerrainData, origin: Origin): LatLonBounds {
+  return enuBoxBounds(terrain.minX, terrain.minY, terrain.maxX, terrain.maxY, origin)
+}
+
+/** The box the sharper inset covers: the study area plus INSET_MARGIN_M, kept inside the terrain. */
+export function insetBounds(polygon: readonly (readonly [number, number])[], terrain: TerrainData, origin: Origin): LatLonBounds {
+  const xs = polygon.map(([east]) => east)
+  const ys = polygon.map(([, north]) => north)
+  return enuBoxBounds(
+    Math.max(terrain.minX, Math.min(...xs) - INSET_MARGIN_M), Math.max(terrain.minY, Math.min(...ys) - INSET_MARGIN_M),
+    Math.min(terrain.maxX, Math.max(...xs) + INSET_MARGIN_M), Math.min(terrain.maxY, Math.max(...ys) + INSET_MARGIN_M),
+    origin,
+  )
 }
 
 export function tileRange(bounds: LatLonBounds, z: number): TileRange {
@@ -55,11 +73,11 @@ export function tileRange(bounds: LatLonBounds, z: number): TileRange {
 export const tileCount = (r: TileRange) => (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1)
 
 /** Deepest zoom ≤ `maxZoom` whose mosaic fits the pixel and tile caps. */
-export function chooseZoom(bounds: LatLonBounds, maxZoom: number): TileRange {
+export function chooseZoom(bounds: LatLonBounds, maxZoom: number, maxTiles = MAX_TILES): TileRange {
   for (let z = Math.min(maxZoom, MAX_ZOOM); z > 0; z -= 1) {
     const r = tileRange(bounds, z)
     const fits = (r.x1 - r.x0 + 1) * TILE_PX <= MAX_MOSAIC_PX && (r.y1 - r.y0 + 1) * TILE_PX <= MAX_MOSAIC_PX
-    if (fits && tileCount(r) <= MAX_TILES) return r
+    if (fits && tileCount(r) <= maxTiles) return r
   }
   return tileRange(bounds, 0)
 }

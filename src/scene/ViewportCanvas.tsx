@@ -7,7 +7,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Grid, OrbitControls } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
-import { DoubleSide, EdgesGeometry, Float32BufferAttribute, MeshStandardMaterial, NeutralToneMapping, PMREMGenerator, Vector3 } from 'three'
+import { DoubleSide, EdgesGeometry, Float32BufferAttribute, MeshStandardMaterial, NeutralToneMapping, PMREMGenerator, Vector3, type WebGLProgramParametersWithUniforms } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { CameraPresetId } from '../features/sites/manifest'
 import type { SitePackage } from '../features/sites/package'
@@ -55,7 +55,8 @@ import { PassExporter } from './PassExporter'
 import { ANALYSIS_OVERLAY_NAME, type PassImages } from './exportPasses'
 import { CameraHud } from './CameraHud'
 import { createLandCoverTexture, WATER_COLOR } from './landCoverTexture'
-import { useImagery, type Drape } from './useImagery'
+import { useImagery, type Drape, type ImageryState } from './useImagery'
+import { DEFAULT_IMAGERY_LOOK, imageryUniforms, patchImageryShader, type ImageryLook } from './imageryShader'
 import { tilesThisSession } from '../features/imagery/provider'
 import { createWaterGeometry } from './waterGeometry'
 import { carveTerrainForWater, computeWaterSurfaces, type WaterSurface } from '../features/sites/waterSurface'
@@ -137,6 +138,10 @@ type ViewportProps = {
   /** Attribution lines burned into the exported images (ADR-0032). */
   exportCredits?: readonly string[]
   onExport?: (result: PassImages | Error) => void
+  /** Brightness and saturation of the satellite image (ADR-0046 §12). */
+  imageryLook?: ImageryLook
+  /** Told whenever the satellite image starts loading, shows or fails, so its controls show only when it does. */
+  onImageryStatus?: (status: ImageryState['status']) => void
 }
 
 /** Pointer travel (px) below which a press-and-release counts as a click, not an orbit. */
@@ -169,6 +174,7 @@ function TerrainMesh({
   showGrid,
   showGround,
   drape,
+  look,
   onGroundClick,
   onGroundMove,
 }: {
@@ -179,6 +185,8 @@ function TerrainMesh({
   showGround: boolean
   /** Satellite imagery on its own UV set (ADR-0046); replaces the land-cover tint when present. */
   drape?: Drape
+  /** Brightness and saturation of the satellite image. */
+  look: ImageryLook
 } & GroundHandlers) {
   const geometry = useMemo(() => createTerrainGeometry(terrain), [terrain])
   const grid = useMemo(() => createTerrainGridGeometry(terrain), [terrain])
@@ -193,8 +201,20 @@ function TerrainMesh({
   // attached before the frame that first draws the imagery material.
   useLayoutEffect(() => {
     if (drape) geometry.setAttribute('uv1', new Float32BufferAttribute(drape.uvs, 2))
+    if (drape?.inset) geometry.setAttribute('insetUv', new Float32BufferAttribute(drape.inset.uvs, 2))
   }, [geometry, drape])
   const imagery = showGround && drape
+  // The inset and the look are uniforms of the one imagery material: changing them never recompiles.
+  const uniforms = useMemo(imageryUniforms, [])
+  useLayoutEffect(() => {
+    uniforms.imageryInset.value = drape?.inset?.texture ?? null
+    uniforms.imageryInsetOn.value = drape?.inset ? 1 : 0
+  }, [uniforms, drape])
+  useLayoutEffect(() => {
+    uniforms.imageryBrightness.value = look.brightness
+    uniforms.imagerySaturation.value = look.saturation
+  }, [uniforms, look])
+  const onImageryCompile = useCallback((shader: WebGLProgramParametersWithUniforms) => patchImageryShader(shader, uniforms), [uniforms])
   const contours = useMemo(() => {
     const { min, max } = terrainHeightRange(terrain)
     const { minor, major } =
@@ -228,15 +248,19 @@ function TerrainMesh({
           onGroundMove?.([event.point.x, -event.point.z])
         }
       >
-        <meshStandardMaterial
-          // three compiles the texture lookup into the shader, so dropping `map` on a live
-          // material leaves the tint on screen. A new material per state recompiles it.
-          key={imagery ? 'imagery' : showGround ? 'tinted' : 'plain'}
-          vertexColors={!imagery}
-          map={imagery ? drape.texture : showGround ? landcoverTexture : undefined}
-          roughness={0.97}
-          metalness={0}
-        />
+        {/* three compiles the texture lookup into the shader, so dropping `map` on a live
+            material leaves the tint on screen. A new material per state recompiles it. */}
+        {imagery ? (
+          <meshStandardMaterial key="imagery" map={drape.texture} onBeforeCompile={onImageryCompile} roughness={0.97} metalness={0} />
+        ) : (
+          <meshStandardMaterial
+            key={showGround ? 'tinted' : 'plain'}
+            vertexColors
+            map={showGround ? landcoverTexture : undefined}
+            roughness={0.97}
+            metalness={0}
+          />
+        )}
       </mesh>
       <mesh geometry={skirt} receiveShadow>
         <meshStandardMaterial color="#DCD8D1" roughness={1} metalness={0} side={DoubleSide} />
@@ -604,6 +628,8 @@ export function ViewportCanvas({
   section,
   onPickParcel,
   onExport,
+  imageryLook = DEFAULT_IMAGERY_LOOK,
+  onImageryStatus,
 }: ViewportProps) {
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   useEffect(() => {
@@ -632,7 +658,8 @@ export function ViewportCanvas({
     [sitePackage, waterSurfaces],
   )
   const origin = useMemo(() => ({ latitude: manifest.crs.originLatitude, longitude: manifest.crs.originLongitude }), [manifest.crs])
-  const imagery = useImagery(sitePackage.terrain, origin, layers.terrain && layers.ground)
+  const imagery = useImagery(sitePackage.terrain, origin, sitePackage.studyArea.polygon, layers.terrain && layers.ground)
+  useEffect(() => onImageryStatus?.(imagery.status), [imagery.status, onImageryStatus])
   // Exports leave Google's imagery out (ADR-0046 §6): the ground falls back to the land-cover tint.
   const drape = imagery.status === 'ready' && exportRequest === null ? imagery.drape : undefined
   // Analysis captions sit above Google's logo and credits, which nothing may cover (ADR-0046 §6).
@@ -739,6 +766,7 @@ export function ViewportCanvas({
                 showGrid={presetId === 'top' || drawing}
                 showGround={layers.ground}
                 drape={drape}
+                look={imageryLook}
                 onGroundClick={onGroundClick}
                 onGroundMove={
                   drawing && editor.interaction.kind === 'drawing'

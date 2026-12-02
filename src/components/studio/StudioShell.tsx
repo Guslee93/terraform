@@ -29,6 +29,8 @@ import type { CameraPresetId } from '../../features/sites/manifest'
 import type { SitePackage } from '../../features/sites/package'
 import type { SiteSummary } from '../../features/sites/siteCatalog'
 import { ViewportCanvas, type SceneLayers } from '../../scene/ViewportCanvas'
+import { DEFAULT_IMAGERY_LOOK, type ImageryLook } from '../../scene/imageryShader'
+import type { ImageryState } from '../../scene/useImagery'
 import type { MassAnnotation } from '../../scene/MassLayer'
 import { cn } from '../../lib/cn'
 import { textButtonClass } from '../ui/controls'
@@ -145,6 +147,9 @@ export function StudioShell({
     // Off until asked for: several hundred outlines are context, not the first thing to read.
     parcels: false,
   })
+  // The satellite image's look lives here so it survives a camera or analysis change (ADR-0046 §12).
+  const [imageryStatus, setImageryStatus] = useState<ImageryState['status']>('off')
+  const [imageryLook, setImageryLook] = useState<ImageryLook>(DEFAULT_IMAGERY_LOOK)
   // The open analysis card is the analysis on the map (ADR-0026): Wind, Noise and Sun hours colour the ground.
   // None is open at first, so the site is read on its own ground before any analysis is laid over it.
   const [activeCard, setActiveCard] = useState<AnalysisId | null>(null)
@@ -650,6 +655,8 @@ export function StudioShell({
                 selectedParcel={parcelsOn ? selectedParcel : null}
                 onPickParcel={parcelsOn && sitePackage ? (point) => setSelectedParcel(parcelAt(sitePackage.parcels, point[0], point[1])) : undefined}
                 onExport={onExport}
+                imageryLook={imageryLook}
+                onImageryStatus={setImageryStatus}
               />
               {glassEnabled() && <GlassEdge />}
             </>
@@ -711,7 +718,8 @@ export function StudioShell({
         ) : <Inspector
           analysisCards={<AnalysisCards cards={analysisCards} active={activeCard} onSelect={selectAnalysisCard} />}
           analysisOnly={analysisOnly}
-          layers={<LayersCard manifest={sitePackage?.manifest ?? null} layers={layers} onToggleLayer={toggleLayer} notes={layerNotes} />}
+          layers={<LayersCard manifest={sitePackage?.manifest ?? null} layers={layers} onToggleLayer={toggleLayer} notes={layerNotes}
+            imagery={imageryStatus === 'ready' && layers.terrain && layers.ground ? { look: imageryLook, onChange: setImageryLook } : undefined} />}
           parcel={parcelsOn && sitePackage ? <ParcelFacts parcel={selectedParcel} showPlanLink={sitePackage.parcels.some((parcel) => parcel.matrikkel?.startsWith('0301-'))} /> : null}
           visibleLayers={visibleLayers}
           terrainTools={terrain1mPath ? <TerrainTools state={terrainState} raster={raster} slopeDegrees={slopeDegrees} slopeOn={slopeOn} onSlopeChange={setSlopeOn} picking={sectionPicking}
