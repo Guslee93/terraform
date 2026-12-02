@@ -55,6 +55,8 @@ import { PassExporter } from './PassExporter'
 import { ANALYSIS_OVERLAY_NAME, type PassImages } from './exportPasses'
 import { CameraHud } from './CameraHud'
 import { createLandCoverTexture, WATER_COLOR } from './landCoverTexture'
+import { useImagery, type Drape } from './useImagery'
+import { tilesThisSession } from '../features/imagery/provider'
 import { createWaterGeometry } from './waterGeometry'
 import { carveTerrainForWater, computeWaterSurfaces, type WaterSurface } from '../features/sites/waterSurface'
 import { SceneErrorBoundary, SceneUnavailable } from './SceneErrorBoundary'
@@ -166,6 +168,7 @@ function TerrainMesh({
   landcover,
   showGrid,
   showGround,
+  drape,
   onGroundClick,
   onGroundMove,
 }: {
@@ -174,6 +177,8 @@ function TerrainMesh({
   showGrid: boolean
   /** The land cover tint rides on the terrain mesh, so the toggle drops the texture, not the mesh. */
   showGround: boolean
+  /** Satellite imagery on its own UV set (ADR-0046); replaces the land-cover tint when present. */
+  drape?: Drape
 } & GroundHandlers) {
   const geometry = useMemo(() => createTerrainGeometry(terrain), [terrain])
   const grid = useMemo(() => createTerrainGridGeometry(terrain), [terrain])
@@ -184,6 +189,11 @@ function TerrainMesh({
     [landcover, terrain],
   )
   useEffect(() => () => landcoverTexture?.dispose(), [landcoverTexture])
+  // The drape's per-vertex UVs ride on the same mesh as a second set (texture.channel = 1).
+  useEffect(() => {
+    if (drape) geometry.setAttribute('uv1', new Float32BufferAttribute(drape.uvs, 2))
+  }, [geometry, drape])
+  const imagery = showGround && drape
   const contours = useMemo(() => {
     const { min, max } = terrainHeightRange(terrain)
     const { minor, major } =
@@ -220,9 +230,9 @@ function TerrainMesh({
         <meshStandardMaterial
           // three compiles the texture lookup into the shader, so dropping `map` on a live
           // material leaves the tint on screen. A new material per state recompiles it.
-          key={showGround ? 'tinted' : 'plain'}
-          vertexColors
-          map={showGround ? landcoverTexture : undefined}
+          key={imagery ? 'imagery' : showGround ? 'tinted' : 'plain'}
+          vertexColors={!imagery}
+          map={imagery ? drape.texture : showGround ? landcoverTexture : undefined}
           roughness={0.97}
           metalness={0}
         />
@@ -240,6 +250,30 @@ function TerrainMesh({
         <lineBasicMaterial color="#7C8E7D" transparent opacity={0.22} depthWrite={false} />
       </lineSegments>
     </group>
+  )
+}
+
+/**
+ * Google's logo and the credit string for the view, on screen whenever the imagery is (ADR-0046 §6);
+ * the fallback notice when it failed; and, in development, the tiles this tab has requested.
+ */
+function ImageryCredits({ imagery }: { imagery: ReturnType<typeof useImagery> }) {
+  if (imagery.status === 'off') return null
+  return (
+    <div className="pointer-events-none absolute bottom-3 right-3 z-20 flex flex-col items-end gap-1 text-caption">
+      {imagery.status === 'loading' && <p className="rounded-chip bg-surface/90 px-2 py-1 text-ink-secondary">Loading satellite imagery…</p>}
+      {imagery.status === 'failed' && <p role="status" className="rounded-chip bg-surface/90 px-2 py-1 text-ink-secondary">{imagery.message}</p>}
+      {imagery.status === 'ready' && (
+        <div className="flex items-end gap-2">
+          {/* Clear space: 10 px left/right/top, 5 px below; height 16–19 px (Google's rules). */}
+          {imagery.logo && <img src={imagery.logo.src} alt={imagery.logo.label} className="mx-[10px] mt-[10px] mb-[5px] h-[18px] w-auto" />}
+          <p className="rounded-chip bg-surface/90 px-2 py-0.5 text-ink-secondary">{imagery.credits}</p>
+        </div>
+      )}
+      {import.meta.env.DEV && imagery.status === 'ready' && (
+        <p className="rounded-chip bg-surface/90 px-2 py-0.5 font-mono text-ink-secondary">dev · {imagery.tiles} tiles this site · {tilesThisSession()} this tab</p>
+      )}
+    </div>
   )
 }
 
@@ -595,6 +629,10 @@ export function ViewportCanvas({
     () => carveTerrainForWater(sitePackage.terrain, waterSurfaces),
     [sitePackage, waterSurfaces],
   )
+  const origin = useMemo(() => ({ latitude: manifest.crs.originLatitude, longitude: manifest.crs.originLongitude }), [manifest.crs])
+  const imagery = useImagery(sitePackage.terrain, origin, layers.terrain && layers.ground)
+  // Exports leave Google's imagery out (ADR-0046 §6): the ground falls back to the land-cover tint.
+  const drape = imagery.status === 'ready' && exportRequest === null ? imagery.drape : undefined
   const initialPreset = manifest.cameraPresets.isometric
   // Fog, orbit limit and far plane were tuned for the curated sites (farthest preset ≈ 870 m).
   // Large imports put presets farther out: scale up so they stay reachable and out of the fog.
@@ -662,6 +700,7 @@ export function ViewportCanvas({
           <p className="rounded-chip bg-surface/90 px-2 py-1 text-caption text-ink-secondary">{sunHours.computing ? 'Computing hours of direct sun…' : sunHoursDisclaimer(hasMeasuredHeights(manifest))}</p>
         </div>
       )}
+      {layers.terrain && layers.ground && <ImageryCredits imagery={imagery} />}
       {webgl === 'none' ? (
         <SceneUnavailable reason="unsupported" />
       ) : (
@@ -695,6 +734,7 @@ export function ViewportCanvas({
                 landcover={sitePackage.landcover}
                 showGrid={presetId === 'top' || drawing}
                 showGround={layers.ground}
+                drape={drape}
                 onGroundClick={onGroundClick}
                 onGroundMove={
                   drawing && editor.interaction.kind === 'drawing'
@@ -703,7 +743,8 @@ export function ViewportCanvas({
                 }
               />
             </group>
-            {layers.terrain && layers.ground && <Water surfaces={waterSurfaces} />}
+            {/* The imagery shows the water itself. */}
+            {layers.terrain && layers.ground && !drape && <Water surfaces={waterSurfaces} />}
             {layers.context && <ContextBuildings buildings={buildings.buildings} faded={fadedContext} />}
             {/* The streets keep the ground the package was built on, so they bridge the cut the
                 water makes in the ground beneath them (ADR-0025). */}
