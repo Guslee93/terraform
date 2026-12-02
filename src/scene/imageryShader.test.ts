@@ -15,11 +15,20 @@ describe('imagery shader patch (ADR-0046 §11–12)', () => {
     expect(shader.fragmentShader).toContain('varying vec2 vInsetUv;')
   })
 
-  it('replaces the map lookup with the inset, brightness and saturation', () => {
+  it('replaces the map lookup with the inset and every look control', () => {
     expect(shader.fragmentShader).not.toContain('#include <map_fragment>')
     expect(shader.fragmentShader).toContain('texture2D( imageryInset, vInsetUv )')
-    expect(shader.fragmentShader).toContain('imageryBrightness')
-    expect(shader.fragmentShader).toContain('imagerySaturation')
+    for (const name of ['imageryBrightness', 'imagerySaturation', 'imageryContrast', 'imageryTransparency', 'imageryPaper']) {
+      expect(shader.fragmentShader).toContain(`uniform ${name === 'imageryPaper' ? 'vec3' : 'float'} ${name};`)
+    }
+    expect(shader.fragmentShader).toContain('mix( imageryRgb, imageryPaper, imageryTransparency )')
+  })
+
+  it('fades a fully transparent image into the plain ground colour', () => {
+    // The paper is the plain ground's own tint, so 100 % looks like the site without imagery.
+    expect(uniforms.imageryPaper.value.getHexString()).not.toBe('ffffff')
+    expect(uniforms.imageryTransparency.value).toBe(0)
+    expect(uniforms.imageryContrast.value).toBe(1)
   })
 
   it('shares the uniform objects, so a slider change reaches the GPU without a recompile', () => {
