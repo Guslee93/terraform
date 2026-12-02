@@ -264,11 +264,12 @@ function ImageryCredits({ imagery }: { imagery: ReturnType<typeof useImagery> })
       {imagery.status === 'loading' && <p className="rounded-chip bg-surface/90 px-2 py-1 text-ink-secondary">Loading satellite imagery…</p>}
       {imagery.status === 'failed' && <p role="status" className="rounded-chip bg-surface/90 px-2 py-1 text-ink-secondary">{imagery.message}</p>}
       {imagery.status === 'ready' && (
-        <div className="flex items-end gap-2">
-          {/* Clear space: 10 px left/right/top, 5 px below; height 16–19 px (Google's rules). */}
+        <>
+          {/* Its own line, so long credits never push it under the compass. Clear space: 10 px
+              left/right/top, 5 px below; height 16–19 px (Google's rules). */}
           {imagery.logo && <img src={imagery.logo.src} alt={imagery.logo.label} className="mx-[10px] mt-[10px] mb-[5px] h-[18px] w-auto" />}
-          <p className="rounded-chip bg-surface/90 px-2 py-0.5 text-ink-secondary">{imagery.credits}</p>
-        </div>
+          <p className="max-w-[min(28rem,45vw)] rounded-chip bg-surface/90 px-2 py-0.5 text-right text-ink-secondary">{imagery.credits}</p>
+        </>
       )}
       {import.meta.env.DEV && imagery.status === 'ready' && (
         <p className="rounded-chip bg-surface/90 px-2 py-0.5 font-mono text-ink-secondary">dev · {imagery.tiles} tiles this site · {tilesThisSession()} this tab</p>
