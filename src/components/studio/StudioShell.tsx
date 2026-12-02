@@ -1,4 +1,3 @@
-import { ViewportMist } from './ViewportMist'
 import { createHistory } from '../../features/editor/history'
 import { createScenario } from '../../features/massing/factories'
 import { formatMetres } from './format'
@@ -657,7 +656,6 @@ export function StudioShell({
                 imageryLook={imageryLook}
                 onImageryStatus={setImageryStatus}
               />
-              <ViewportMist />
             </>
           ) : packageStatus === 'loading' ? (
             <div className="flex h-full flex-col gap-6 p-6 pt-20">

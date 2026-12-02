@@ -1496,3 +1496,9 @@ The owner accepted all eight recommendations (`docs/reviews/build-foundation-rep
 - Removed the liquid-glass rim from PR #31: the WebGL lens (`GlassLensEffect`), its `?glass=off` switch (`lib/glass.ts`) and the CSS veil and specular rim.
 - Added `ViewportMist`: haze in `--surface-viewport` that thickens towards the edge and corners, fractal-noise wisps (an inline SVG tile whose filter region is pinned to the tile so it repeats without a seam), and a 5 px edge blur that drops under `prefers-reduced-transparency`.
 - `npm run lint`, `npm run test` (1240 passed, 4 skipped) and `npm run build` pass. Checked in the browser on Compact Infill and Sloped Edge at 1440×900; satellite imagery was off locally (no key in the worktree).
+
+## Session: 2026-12-02 — Mist around the plot (ADR-0048)
+
+- Replaced the screen-space vignette with mist in the scene: `PlotMistEffect` in the composer keeps the plot's bounding box (+10 m) clear, fades the context into the viewport colour with noise banks, adds a ray-marched low cloud layer over the ring, and is solid before the terrain's edge. `plotMistFrame` places it; two unit tests.
+- Runs on High and Balanced at every width (phones included; the composer now mounts below 640 px with AO off there), not on Low. The export still carries it; the other export passes do not.
+- Checked in the browser on Compact Infill and Sloped Edge at 1440×900, including a red-tinted debug render of the mist field (reverted). Satellite imagery was off locally; frame timing could not be measured (browser pane hidden).
