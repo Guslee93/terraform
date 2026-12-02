@@ -26,7 +26,7 @@ import type { OsmAreaSource } from './osm'
 
 export type ImportStep = 'tiles' | 'buildings' | 'water' | 'context' | 'terrain' | 'roofs' | 'assemble'
 export type ImportWarning = {
-  code: 'terrain-estimated' | 'terrain-water' | 'terrain-river' | 'terrain-flat' | 'heights-estimated' | 'trees-unavailable' | 'roofs-flat' | 'water-coarse'
+  code: 'terrain-estimated' | 'terrain-water' | 'terrain-river' | 'terrain-flat' | 'heights-estimated' | 'trees-unavailable' | 'trees-measured' | 'roofs-flat' | 'water-coarse'
   message: string
 }
 export type ImportResult = { sitePackage: SitePackage; warnings: ImportWarning[]; timings: Record<ImportStep, number> }
@@ -219,6 +219,7 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
   if (treeSource === 'illustrative') warnings.push({code:'trees-unavailable',message:context.trees.length
     ? `Trees are illustrative, not mapped positions (${context.treeFailure}): ${context.trees.length} placed on a grid in mapped woods (9 m), gardens (14 m), parks (16 m) and cemeteries (18 m).`
     : `No trees shown: ${context.treeFailure}, and the frame has no mapped woods, gardens, parks or cemeteries.`})
+  if (treeSource === 'laser') warnings.push({code:'trees-measured',message:`${laserTrees.length} trees measured from Kartverket's laser data (surface model minus terrain model, crowns over 3 m, off the mapped buildings): position, height and crown are measured, species is not; a small back-yard structure can read as a tree.`})
   if (surface && !ground && treeSource !== 'laser' && groundFailure) warnings.push({code:'trees-unavailable',message:`Trees could not be measured from the laser data (Kartverket terrain model: ${groundFailure}).`})
   checkAbort(signal)
   const sitePackage = await step('assemble','SitePackage validation',async()=>{

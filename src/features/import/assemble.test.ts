@@ -145,6 +145,7 @@ it('measures trees from the laser surface and terrain models (ADR-0047)', async 
     expect(tree?.[2]).toBeCloseTo(12,0)
   }
   expect(result.warnings.some(w=>w.code==='trees-unavailable')).toBe(false)
+  expect(result.warnings.find(w=>w.code==='trees-measured')?.message).toMatch(new RegExp(`^${spots.length} trees measured from Kartverket's laser data`))
   expect(manifest.sources.map(source=>source.title)).toContain('Kartverket terrain model (DTM)')
   expect(manifest.simplified.some(line=>/crowns over 3 m found in Kartverket/.test(line))).toBe(true)
   expect(parseTrees({schemaVersion:1,siteId:manifest.id,trees}).trees).toEqual(trees)
