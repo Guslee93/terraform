@@ -30,14 +30,16 @@ export function errorFor(status: number): ImageryError {
 }
 
 const CONCURRENT = 6
+const MIN_USEFUL_ZOOM = 16
 const COUNT_KEY = 'terraform.imagery.tiles'
 
 /** Tiles requested in this browser tab (a number only — never the tiles). For cost estimates. */
 export function tilesThisSession(): number {
-  return Number(sessionStorage.getItem(COUNT_KEY) ?? 0)
+  try { return Number(sessionStorage.getItem(COUNT_KEY) ?? 0) } catch { return 0 }
 }
+/** Counting is evidence only: storage being blocked must never fail a download. */
 function countTile() {
-  sessionStorage.setItem(COUNT_KEY, String(tilesThisSession() + 1))
+  try { sessionStorage.setItem(COUNT_KEY, String(tilesThisSession() + 1)) } catch { /* not counted */ }
 }
 
 export type Mosaic = { canvas: HTMLCanvasElement; range: TileRange; credits: string; tiles: number }
@@ -48,6 +50,8 @@ export type Mosaic = { canvas: HTMLCanvasElement; range: TileRange; credits: str
  */
 export async function loadMosaic(provider: ImageryProvider, bounds: LatLonBounds, signal: AbortSignal): Promise<Mosaic> {
   const deepest = await provider.prepare(bounds, MAX_ZOOM, signal)
+  // Below this the tiles cannot show a building; the land-cover tint is the honest fallback.
+  if (deepest.maxZoom < MIN_USEFUL_ZOOM) throw new ImageryError('failed', `No imagery deeper than zoom ${deepest.maxZoom} here.`)
   const range = chooseZoom(bounds, deepest.maxZoom)
   // The credits must name the sources of the tiles actually shown, so ask again at that zoom.
   const credits = range.z === MAX_ZOOM ? deepest.credits : (await provider.prepare(bounds, range.z, signal)).credits

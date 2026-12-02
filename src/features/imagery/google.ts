@@ -20,19 +20,29 @@ export function maxZoomFor(rects: readonly Rect[], b: LatLonBounds): number {
 
 export function googleSatellite(key: string): ImageryProvider {
   let session: { token: string; expiresAt: number } | null = null
+  // One renewal at a time: six download workers hitting a stale session share it. The request is
+  // small and free, so it is not tied to any one caller's cancellation (a cancelled first caller
+  // would otherwise hand its abort to everyone sharing it).
+  let pending: Promise<string> | null = null
 
-  async function token(signal: AbortSignal): Promise<string> {
-    if (session && session.expiresAt - Date.now() > RENEW_MARGIN_MS) return session.token
+  function token(): Promise<string> {
+    if (session && session.expiresAt - Date.now() > RENEW_MARGIN_MS) return Promise.resolve(session.token)
+    pending ??= createSession().finally(() => { pending = null })
+    return pending
+  }
+
+  async function createSession(): Promise<string> {
     const res = await fetch(`${BASE}/v1/createSession?key=${encodeURIComponent(key)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mapType: 'satellite', language: 'en-GB', region: 'NO' }),
-      signal,
     })
     if (!res.ok) throw errorFor(res.status)
     const body = (await res.json()) as { session?: unknown; expiry?: unknown }
     if (typeof body.session !== 'string') throw new ImageryError('failed', 'No session in Google answer.')
-    session = { token: body.session, expiresAt: Number(body.expiry) * 1000 }
+    const expiry = Number(body.expiry) * 1000
+    // Without a readable expiry, assume half a day rather than renewing on every request.
+    session = { token: body.session, expiresAt: Number.isFinite(expiry) ? expiry : Date.now() + 12 * 60 * 60 * 1000 }
     return session.token
   }
 
@@ -40,7 +50,7 @@ export function googleSatellite(key: string): ImageryProvider {
     id: 'google',
     logo: { src: logoUrl, label: 'Google Maps' },
     async prepare(b, zoom, signal) {
-      const q = new URLSearchParams({ session: await token(signal), key, zoom: String(zoom), north: String(b.north), south: String(b.south), east: String(b.east), west: String(b.west) })
+      const q = new URLSearchParams({ session: await token(), key, zoom: String(zoom), north: String(b.north), south: String(b.south), east: String(b.east), west: String(b.west) })
       const res = await fetch(`${BASE}/tile/v1/viewport?${q}`, { signal })
       if (!res.ok) throw errorFor(res.status)
       const body = (await res.json()) as { copyright?: unknown; maxZoomRects?: Rect[] }
@@ -51,7 +61,7 @@ export function googleSatellite(key: string): ImageryProvider {
     },
     async fetchTile(z, x, y, signal) {
       for (let attempt = 0; ; attempt += 1) {
-        const res = await fetch(`${BASE}/v1/2dtiles/${z}/${x}/${y}?session=${await token(signal)}&key=${encodeURIComponent(key)}`, { signal })
+        const res = await fetch(`${BASE}/v1/2dtiles/${z}/${x}/${y}?session=${await token()}&key=${encodeURIComponent(key)}`, { signal })
         if (res.ok) return res.blob()
         // A stale or revoked session: one fresh try, then give up.
         if ((res.status === 401 || res.status === 403) && attempt === 0) { session = null; continue }
