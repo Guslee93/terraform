@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { FOLIAGE_VARIANTS } from './foliage'
-import { TREE_TINTS, treeVariant } from './treeVariants'
+import { FOLIAGE_VARIANTS, RADII } from './foliage'
+import { TREE_TINTS, treeFrame, treeVariant } from './treeVariants'
 
 describe('treeVariant', () => {
   it('is deterministic for a position, so reloads and screenshots match', () => {
@@ -29,5 +29,22 @@ describe('treeVariant', () => {
     expect(new Set(row.map((variant) => variant.shape)).size).toBe(2)
     expect(new Set(row.map((variant) => variant.variant)).size).toBe(FOLIAGE_VARIANTS)
     expect(Math.max(...row.map((v) => v.scale)) - Math.min(...row.map((v) => v.scale))).toBeGreaterThan(0.3)
+  })
+})
+
+describe('treeFrame (ADR-0047)', () => {
+  it('puts a measured canopy top at the measured height and makes it as wide as the crown', () => {
+    for (const tree of [[0, 0, 14, 4], [3, 7, 22, 3], [9, 1, 4, 2]] as const) {
+      const frame = treeFrame(tree)
+      const [rx, ry] = RADII[frame.shape]
+      expect(frame.canopyY + ry * frame.canopyScale[1]).toBeCloseTo(tree[2], 5)
+      expect(rx * frame.canopyScale[0]).toBeCloseTo(tree[3], 5)
+      expect(frame.canopyY - ry * frame.canopyScale[1]).toBeGreaterThanOrEqual(1.5 - 1e-9)
+    }
+  })
+
+  it('keeps the illustrative size for a position-only tree', () => {
+    const frame = treeFrame([5, 5])
+    expect(frame.canopyScale[0]).toBeCloseTo(2.3 * frame.scale, 5)
   })
 })
