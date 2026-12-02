@@ -40,7 +40,7 @@ Fallbacks: AO mounts only when the canvas is at least 640 px wide; until the chu
 
 Computed at runtime from the existing DTM grid by marching squares (`createContourSegments`, pure and tested). No package change. Interval 1 m minor / 5 m major, only drawn when the terrain relief is at least 2 m, so flat sites stay clean.
 
-*Amended 2 Dec 2026 (owner request, after the satellite imagery of ADR-0046):* the contours are wide screen-space lines (drei `Line`, 1 px minor, 2 px major) and take their ink from what lies under them — white over the satellite photo (45 % / 85 % opacity), dark grey over the plain ground (30 % / 60 %) — because the old 1 px grey at 14 % / 32 % vanished on the photo. Exports already hide wide lines in their geometry passes, where the old contours were white on white.
+*Amended 2 Dec 2026 (owner request, after the satellite imagery of ADR-0046):* the contours are wide screen-space lines (drei `Line`, 1 px minor, 1.5 px major) and take their ink from what lies under them — white over the satellite photo (20 % / 50 % opacity), dark grey over the plain ground (20 % / 45 %) — because the old 1 px grey at 14 % / 32 % vanished on the photo. (First set at 45 % / 85 % and 2 px; softened the same day, at the owner's request, because on a steep slope the 1 m lines crowded the photo.) Exports already hide wide lines in their geometry passes, where the old contours were white on white.
 
 ### 5. Roads and trees from cached OSM
 

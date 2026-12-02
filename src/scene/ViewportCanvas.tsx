@@ -162,9 +162,9 @@ const CONTOUR_INTERVAL_M = 1
 const CONTOUR_MAJOR_INTERVAL_M = 5
 const CONTOUR_MIN_RELIEF_M = 2
 /** Contour ink (ADR-0005 §4): light over the satellite photo, dark over the plain ground; major lines wider. */
-const CONTOUR_ON_PHOTO = { color: '#FFFFFF', minor: 0.45, major: 0.85 }
-const CONTOUR_ON_PAPER = { color: '#6E6D6A', minor: 0.3, major: 0.6 }
-const CONTOUR_WIDTH_PX = { minor: 1, major: 2 }
+const CONTOUR_ON_PHOTO = { color: '#FFFFFF', minor: 0.2, major: 0.5 }
+const CONTOUR_ON_PAPER = { color: '#6E6D6A', minor: 0.2, major: 0.45 }
+const CONTOUR_WIDTH_PX = { minor: 1, major: 1.5 }
 
 type GroundHandlers = {
   onGroundClick?: (point: Vec2, elevation: number) => void
