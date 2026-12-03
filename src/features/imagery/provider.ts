@@ -15,6 +15,8 @@ export type ImageryProvider = {
   fetchTile(z: number, x: number, y: number, signal: AbortSignal): Promise<Blob>
   /** Logo the provider's terms require on screen. */
   logo?: { src: string; label: string }
+  /** Page the credits must link to, when the provider's terms ask for a link. */
+  creditsUrl?: string
 }
 
 export class ImageryError extends Error {
