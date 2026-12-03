@@ -1508,3 +1508,5 @@ The owner accepted all eight recommendations (`docs/reviews/build-foundation-rep
 - Live site showed "Satellite imagery unavailable": Google's `createSession` answers 403 *satellite tiles and 3D tiles are not available for your account and region* (EEA billing, Google notice effective 8 July 2025).
 - Compared sources over Compact Infill at the same ground scale: Mapbox Satellite (aerial, straight down) sharpest; Esri World Imagery 0.31 m WorldView-3 (Mar 2026) second; MapTiler softest. Norge i bilder is *Norge digitalt begrenset*. Replaced the Google provider with Mapbox (`VITE_MAPBOX_TOKEN`, owner sets it in Vercel).
 - Failed attempt: Kartverket's old `opencache.statkart.no` NiB WMTS refuses connections (domain closed in 2024).
+
+- Live check (375 px): the credit chip covered the compass after the Mapbox switch; below 640 px the credits now stack above the logo.

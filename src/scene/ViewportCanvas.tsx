@@ -294,10 +294,10 @@ function ImageryCredits({ imagery }: { imagery: ReturnType<typeof useImagery> })
       {imagery.status === 'loading' && <p className="rounded-chip bg-surface/90 px-2 py-1 text-ink-secondary">Loading satellite imagery…</p>}
       {imagery.status === 'failed' && <p role="status" className="rounded-chip bg-surface/90 px-2 py-1 text-ink-secondary">{imagery.message}</p>}
       {imagery.status === 'ready' && (
-        <div className="flex items-end">
-          {/* Credits wrap within 30% of the width, so the logo stays in the corner, clear of the
+        <div className="flex items-end max-sm:flex-col">
+          {/* On phones the credits sit above the logo, so the corner stays narrow and clear of the
               compass. Mapbox's wordmark at its own size (88 × 23 px), never restyled (ADR-0049). */}
-          <p className="max-w-[min(26rem,30vw)] rounded-chip bg-surface/90 px-2 py-0.5 text-right text-ink-secondary">{imagery.credits}</p>
+          <p className="whitespace-nowrap rounded-chip bg-surface/90 px-2 py-0.5 text-right text-ink-secondary">{imagery.credits}</p>
           {imagery.logo && <img src={imagery.logo.src} alt={imagery.logo.label} className="mx-[10px] mt-[10px] mb-[5px] h-[23px] w-auto" />}
         </div>
       )}
