@@ -282,7 +282,7 @@ function TerrainMesh({
 }
 
 /**
- * Google's logo and the credit string for the view, on screen whenever the imagery is (ADR-0046 §6);
+ * The provider's logo and credits, on screen whenever the imagery is (ADR-0046 §6, ADR-0049);
  * the fallback notice when it failed; and, in development, the tiles this tab has requested.
  */
 function ImageryCredits({ imagery }: { imagery: ReturnType<typeof useImagery> }) {
@@ -294,9 +294,9 @@ function ImageryCredits({ imagery }: { imagery: ReturnType<typeof useImagery> })
       {imagery.status === 'ready' && (
         <div className="flex items-end">
           {/* Credits wrap within 30% of the width, so the logo stays in the corner, clear of the
-              compass. Clear space: 10 px left/right/top, 5 px below; height 16–19 px (Google's rules). */}
+              compass. Mapbox's wordmark at its own size (88 × 23 px), never restyled (ADR-0049). */}
           <p className="max-w-[min(26rem,30vw)] rounded-chip bg-surface/90 px-2 py-0.5 text-right text-ink-secondary">{imagery.credits}</p>
-          {imagery.logo && <img src={imagery.logo.src} alt={imagery.logo.label} className="mx-[10px] mt-[10px] mb-[5px] h-[18px] w-auto" />}
+          {imagery.logo && <img src={imagery.logo.src} alt={imagery.logo.label} className="mx-[10px] mt-[10px] mb-[5px] h-[23px] w-auto" />}
         </div>
       )}
       {import.meta.env.DEV && imagery.status === 'ready' && (
@@ -661,9 +661,9 @@ export function ViewportCanvas({
   const origin = useMemo(() => ({ latitude: manifest.crs.originLatitude, longitude: manifest.crs.originLongitude }), [manifest.crs])
   const imagery = useImagery(sitePackage.terrain, origin, sitePackage.studyArea.polygon, layers.terrain && layers.ground)
   useEffect(() => onImageryStatus?.(imagery.status), [imagery.status, onImageryStatus])
-  // Exports leave Google's imagery out (ADR-0046 §6): the ground falls back to the land-cover tint.
+  // Exports leave the imagery out (ADR-0046 §6, ADR-0049): the ground falls back to the land-cover tint.
   const drape = imagery.status === 'ready' && exportRequest === null ? imagery.drape : undefined
-  // Analysis captions sit above Google's logo and credits, which nothing may cover (ADR-0046 §6).
+  // Analysis captions sit above the imagery logo and credits, which nothing may cover (ADR-0046 §6).
   const captionStack = `pointer-events-none absolute inset-x-3 ${layers.terrain && layers.ground && imagery.status === 'ready' ? 'bottom-24' : 'bottom-14'} z-20 flex flex-col items-end gap-2`
   const initialPreset = manifest.cameraPresets.isometric
   // Fog, orbit limit and far plane were tuned for the curated sites (farthest preset ≈ 870 m).

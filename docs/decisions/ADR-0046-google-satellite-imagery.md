@@ -1,6 +1,6 @@
 # ADR-0046 — Google satellite imagery on the terrain
 
-**Status:** Accepted · 2 Dec 2026. §11 (sharper inset) and §12 (brightness and saturation) added 2 Dec 2026 at the owner's request; contrast and transparency added to §12 the same day.
+**Status:** Accepted · 2 Dec 2026. **Source superseded by ADR-0049 (3 Dec 2026): Google refuses satellite tiles to EEA accounts; Mapbox Satellite replaces it.** §11 (sharper inset) and §12 (brightness and saturation) added 2 Dec 2026 at the owner's request; contrast and transparency added to §12 the same day.
 **Context:** Owner request: sharp satellite imagery on the ground, readable at building scale. Supersedes the "wait for Kartverket" hold on keyed commercial sources (Norge i bilder can still be added later as a second provider).
 
 ## Decision
