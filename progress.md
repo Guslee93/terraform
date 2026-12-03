@@ -1496,3 +1496,9 @@ The owner accepted all eight recommendations (`docs/reviews/build-foundation-rep
 - Removed the liquid-glass rim from PR #31: the WebGL lens (`GlassLensEffect`), its `?glass=off` switch (`lib/glass.ts`) and the CSS veil and specular rim.
 - Added `ViewportMist`: haze in `--surface-viewport` that thickens towards the edge and corners, fractal-noise wisps (an inline SVG tile whose filter region is pinned to the tile so it repeats without a seam), and a 5 px edge blur that drops under `prefers-reduced-transparency`.
 - `npm run lint`, `npm run test` (1240 passed, 4 skipped) and `npm run build` pass. Checked in the browser on Compact Infill and Sloped Edge at 1440×900; satellite imagery was off locally (no key in the worktree).
+
+## Session: 2026-12-03 — Satellite imagery back (ADR-0049)
+
+- Live site showed "Satellite imagery unavailable": Google's `createSession` answers 403 *satellite tiles and 3D tiles are not available for your account and region* (EEA billing, Google notice effective 8 July 2025).
+- Compared sources over Compact Infill at the same ground scale: Mapbox Satellite (aerial, straight down) sharpest; Esri World Imagery 0.31 m WorldView-3 (Mar 2026) second; MapTiler softest. Norge i bilder is *Norge digitalt begrenset*. Replaced the Google provider with Mapbox (`VITE_MAPBOX_TOKEN`, owner sets it in Vercel).
+- Failed attempt: Kartverket's old `opencache.statkart.no` NiB WMTS refuses connections (domain closed in 2024).
