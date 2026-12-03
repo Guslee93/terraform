@@ -10,6 +10,7 @@ import { ringWithRidgeVertices, roofHeightAt } from '../features/sites/roof'
 import { roofTriangles } from './roofGeometry'
 import { sampleTerrainHeight, terrainHeightRange } from '../features/sites/geometry'
 import type { ContourSegment } from '../features/sites/contours'
+import type { Vec2 } from '../lib/coordinates'
 
 // Near-white ground; elevation tint stays under 4% so separation comes from light, not hue.
 export const LOW_TERRAIN = new Color('#F7F4EF')
@@ -337,4 +338,39 @@ export function drapePolyline(
     }
   })
   return draped
+}
+
+/**
+ * Where the plot mist lies (ADR-0048), in three's axes (x east, z south): clear inside a box
+ * `halfX` by `halfZ` around (x, z) — the plot's bounding box and a margin — and solid `width`
+ * further out, with rounded corners. The solid edge stays inside the terrain, so the edge of the
+ * terrain block is never seen; `base` is the lowest ground, for the mist's height.
+ */
+export type MistFrame = {
+  readonly x: number
+  readonly z: number
+  readonly halfX: number
+  readonly halfZ: number
+  readonly width: number
+  readonly base: number
+}
+
+/** Clear margin around the plot's bounding box. */
+const MIST_CLEAR_M = 10
+/** The narrowest ring the mist thickens across, for frames with little context around the plot. */
+const MIST_MIN_WIDTH_M = 40
+
+export function plotMistFrame(studyArea: readonly Vec2[], terrain: TerrainData): MistFrame {
+  const easts = studyArea.map((p) => p[0])
+  const norths = studyArea.map((p) => p[1])
+  const [west, east, south, north] = [Math.min(...easts), Math.max(...easts), Math.min(...norths), Math.max(...norths)]
+  const context = Math.min(west - terrain.minX, terrain.maxX - east, south - terrain.minY, terrain.maxY - north)
+  return {
+    x: (west + east) / 2,
+    z: -(south + north) / 2,
+    halfX: (east - west) / 2 + MIST_CLEAR_M,
+    halfZ: (north - south) / 2 + MIST_CLEAR_M,
+    width: Math.max(MIST_MIN_WIDTH_M, context - MIST_CLEAR_M),
+    base: terrainHeightRange(terrain).min,
+  }
 }

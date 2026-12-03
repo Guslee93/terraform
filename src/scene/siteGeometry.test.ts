@@ -3,7 +3,7 @@ import { parseBuildings, type Road, type TerrainData } from '../features/sites/p
 import { EdgesGeometry } from 'three'
 import { roofBase } from './roofGeometry'
 import { roofSolarGeometry } from './RoofSolar'
-import { contourLinePoints, createContextGeometry, createRoadGeometry, createTerrainGeometry, drapePolyline, ROAD_LIFT } from './siteGeometry'
+import { contourLinePoints, createContextGeometry, createRoadGeometry, createTerrainGeometry, drapePolyline, plotMistFrame, ROAD_LIFT } from './siteGeometry'
 
 /** 20 × 20 m terrain rising 1 m per metre towards the east. */
 const RAMP: TerrainData = {
@@ -158,5 +158,26 @@ describe('contourLinePoints', () => {
     expect(points[0]![1]).toBeLessThan(5.5)
     expect(points[0]![2]).toBe(-20) // north is −z in the scene
     expect(points[1]).toEqual([12, points[0]![1], -21])
+  })
+})
+
+describe('plotMistFrame', () => {
+  const square = (half: number): [number, number][] => [[-half, -half], [half, -half], [half, half], [-half, half], [-half, -half]]
+  const ground = (half: number): TerrainData => ({ ...RAMP, minX: -half, maxX: half, minY: -half, maxY: half })
+
+  it('keeps the plot clear and turns solid inside the terrain', () => {
+    const frame = plotMistFrame(square(50).map(([e, n]) => [e + 10, n + 20] as const), ground(300))
+    expect(frame.x).toBeCloseTo(10)
+    expect(frame.z).toBeCloseTo(-20) // three's z points south
+    expect(frame.halfX).toBeGreaterThan(50) // the whole plot is clear
+    expect(frame.halfZ).toBeGreaterThan(50)
+    // Solid by the nearest terrain edge: the plot's north side is at 70 m, the terrain's at 300 m.
+    expect(frame.halfZ + frame.width).toBeCloseTo(300 - 20)
+    expect(frame.base).toBe(0)
+  })
+
+  it('still thickens over a minimum ring when the terrain barely reaches past the plot', () => {
+    const frame = plotMistFrame(square(50), ground(60))
+    expect(frame.width).toBe(40)
   })
 })

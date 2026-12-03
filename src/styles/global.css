@@ -311,32 +311,3 @@
   from { transform: translate3d(0, 0, 0) scale(1); }
   to { transform: translate3d(6%, 4%, 0) scale(1.08); }
 }
-
-/* Misty vignette around the studio viewport (components/studio/ViewportMist): the view fades into
-   haze in the viewport colour, thickest in the corners, with a light blur under it and uneven
-   wisps of fog reaching further in. */
-.tf-mist {
-  --mist-vignette: radial-gradient(ellipse farthest-corner, transparent 40%, rgb(0 0 0 / .2) 56%, rgb(0 0 0 / .55) 72%, rgb(0 0 0 / .88) 87%, #000);
-  border-radius: inherit; overflow: hidden;
-}
-.tf-mist::before, .tf-mist::after, .tf-mist-wisps { content: ""; position: absolute; inset: 0; }
-/* Soft focus towards the edge. */
-.tf-mist::before {
-  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
-  -webkit-mask-image: radial-gradient(ellipse farthest-corner, transparent 50%, #000 95%);
-  mask-image: radial-gradient(ellipse farthest-corner, transparent 50%, #000 95%);
-}
-/* Wisps: low-frequency fractal noise, stretched sideways like lying fog. */
-.tf-mist-wisps {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='960' height='960'%3E%3Cfilter id='f' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0026 .0052' numOctaves='4' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .945 0 0 0 0 .945 0 0 0 0 .937 0 0 0 2.6 -.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
-  -webkit-mask-image: radial-gradient(ellipse farthest-corner, transparent 28%, rgb(0 0 0 / .6) 60%, #000 85%);
-  mask-image: radial-gradient(ellipse farthest-corner, transparent 28%, rgb(0 0 0 / .6) 60%, #000 85%);
-}
-/* Haze: the vignette, plus a band along every side so the frame itself melts away. */
-.tf-mist::after {
-  background: var(--surface-viewport);
-  --mist-band: linear-gradient(to bottom, #000, rgb(0 0 0 / .45) 4%, transparent 11%, transparent 89%, rgb(0 0 0 / .45) 96%, #000), linear-gradient(to right, #000, rgb(0 0 0 / .45) 2.5%, transparent 7%, transparent 93%, rgb(0 0 0 / .45) 97.5%, #000);
-  -webkit-mask-image: var(--mist-vignette), var(--mist-band); mask-image: var(--mist-vignette), var(--mist-band);
-  -webkit-mask-composite: source-over; mask-composite: add;
-}
-@media (prefers-reduced-transparency: reduce) { .tf-mist::before { -webkit-backdrop-filter: none; backdrop-filter: none; } }

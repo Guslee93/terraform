@@ -67,6 +67,8 @@ import {
   createTerrainGeometry,
   createTerrainGridGeometry,
   createTerrainSkirtGeometry,
+  plotMistFrame,
+  type MistFrame,
 } from './siteGeometry'
 
 export type SceneLayers = {
@@ -540,16 +542,20 @@ const SceneComposer = lazy(() => import('./SceneComposer'))
 /** Below this canvas width the scene renders without ambient occlusion (ADR-0005 §3). */
 const AO_MIN_WIDTH_PX = 640
 
-/** Ambient occlusion on wide canvases at the resolved profile's resolution; off on Low. */
-function AmbientOcclusion({ profile, busy }: { profile: RenderProfile; busy: boolean }) {
+/**
+ * The mist around the plot (ADR-0048) at every width, and ambient occlusion on wide canvases at
+ * the resolved profile's resolution. Both are off on Low, where the camera-distance fog alone
+ * softens the far context.
+ */
+function ScenePolish({ profile, busy, mist }: { profile: RenderProfile; busy: boolean; mist: MistFrame }) {
   const wide = useThree((state) => state.size.width >= AO_MIN_WIDTH_PX)
-  const ao = RENDER_PROFILES[profile].ambientOcclusion
-  if (!wide || !ao) return null
-  // If the composer cannot start, drop AO and keep R3F's own render loop.
+  if (profile === 'low') return null
+  const ao = wide ? RENDER_PROFILES[profile].ambientOcclusion : false
+  // If the composer cannot start, drop the polish and keep R3F's own render loop.
   return (
     <SceneErrorBoundary fallback={null}>
       <Suspense fallback={null}>
-        <SceneComposer ao={ao} busy={busy} />
+        <SceneComposer ao={ao} busy={busy} mist={{ frame: mist, color: VIEWPORT_BACKGROUND }} />
       </Suspense>
     </SceneErrorBoundary>
   )
@@ -673,6 +679,7 @@ export function ViewportCanvas({
   const initialPosition = enuToThreeXyz(initialPreset.position)
   const initialTarget = enuToThreeXyz(initialPreset.target)
   const heightAt = useCallback((east: number, north: number) => sampleTerrainHeight(terrain, east, north), [terrain])
+  const mist = useMemo(() => plotMistFrame(sitePackage.studyArea.polygon, sitePackage.terrain), [sitePackage])
   // The wind map, circle and particles follow the terrain at the chosen slice height (ADR-0028).
   // While the lift handle is dragged the disc follows the pointer; the map shows the nearest slice.
   const [liftDrag, setLiftDrag] = useState<number | null>(null)
@@ -838,7 +845,7 @@ export function ViewportCanvas({
             <WindDemoCamera orbitDeg={demoOrbitDeg} controlsRef={controlsRef} />
             <HudProbe controlsRef={controlsRef} />
             {/* Wait for renderer detection so Auto never starts AO on software GL. */}
-            {rendererName !== null && <AmbientOcclusion profile={profile} busy={cameraLocked(editor)} />}
+            {rendererName !== null && <ScenePolish profile={profile} busy={cameraLocked(editor)} mist={mist} />}
             {rendererName !== null && renderPreference === 'auto' && profile !== 'low' && <FrameBudgetWatch key={profile} onSlow={onSlow} />}
 
             <OrbitControls
