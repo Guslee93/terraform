@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, PointsMaterial, SRGBColorSpace } from 'three'
 import { sampleTerrainHeight } from '../features/sites/geometry'
@@ -7,6 +7,7 @@ import { pointsOutsideRings } from '../lib/cullPoints'
 import type { Vec2 } from '../lib/coordinates'
 import type { SitePackage } from '../features/sites/package'
 import { RADII } from './foliage'
+import { DEFAULT_IMAGERY_LOOK, patchLookShader, type ImageryLook, type LookUniforms } from './imageryShader'
 import { treeFrame } from './treeVariants'
 import { buildVegetationPoints } from './vegetationPoints'
 
@@ -54,9 +55,12 @@ function lodBand(distance: number): 0 | 1 | 2 {
 export function PointVegetation({
   sitePackage,
   exclude,
+  look = DEFAULT_IMAGERY_LOOK,
 }: {
   sitePackage: SitePackage
   exclude?: readonly (readonly Vec2[])[]
+  /** The satellite image's brightness, contrast and saturation, applied to the trees too (ADR-0050 §6). */
+  look?: ImageryLook
 }) {
   const { trees, terrain, landcover } = sitePackage
   const sprite = useMemo(makeRoundSprite, [])
@@ -81,6 +85,18 @@ export function PointVegetation({
     return buildVegetationPoints(placed, SEED)
   }, [trees, terrain, landcover, exclude])
 
+  // The look is uniforms of the one material: moving a slider never recompiles.
+  const uniforms = useMemo((): LookUniforms => ({
+    imageryBrightness: { value: 1 },
+    imagerySaturation: { value: 1 },
+    imageryContrast: { value: 1 },
+  }), [])
+  useLayoutEffect(() => {
+    uniforms.imageryBrightness.value = look.brightness
+    uniforms.imagerySaturation.value = look.saturation
+    uniforms.imageryContrast.value = look.contrast
+  }, [uniforms, look])
+
   const gl = useThree((state) => state.gl)
   const dpr = gl.getPixelRatio()
   const material = useMemo(() => {
@@ -94,8 +110,9 @@ export function PointVegetation({
       alphaTest: 0.05,
       depthWrite: false,
     })
+    pointsMaterial.onBeforeCompile = (shader) => patchLookShader(shader, uniforms)
     return pointsMaterial
-  }, [sprite, dpr])
+  }, [sprite, dpr, uniforms])
   useEffect(() => () => material.dispose(), [material])
 
   const bandRef = useRef<0 | 1 | 2>(0)

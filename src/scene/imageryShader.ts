@@ -30,6 +30,21 @@ export const imageryUniforms = (): ImageryUniforms => ({
 })
 
 /**
+ * Saturation, contrast and brightness of the image, as GLSL: the uniforms and `imageryLook`, which
+ * takes and returns linear RGB. One copy, shared by the terrain and the trees (ADR-0050 §6).
+ */
+export const IMAGERY_LOOK_GLSL = `uniform float imageryBrightness;
+uniform float imagerySaturation;
+uniform float imageryContrast;
+vec3 imageryLook( vec3 rgb ) {
+	float luma = dot( rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+	rgb = max( mix( vec3( luma ), rgb, imagerySaturation ), 0.0 );
+	// Contrast about mid-grey in display space, where an even step looks even; 100 % is exact.
+	vec3 display = ( pow( rgb, vec3( 1.0 / 2.2 ) ) - 0.5 ) * imageryContrast + 0.5;
+	return min( pow( clamp( display, 0.0, 1.0 ), vec3( 2.2 ) ) * imageryBrightness, 1.0 );
+}`
+
+/**
  * Patch the terrain material that shows the base image as its `map` (ADR-0046 §11–12):
  * where the inset's UVs fall inside it, the sharper inset replaces the base; saturation, contrast,
  * brightness and transparency then apply to the image only, live, from the uniforms (no recompile
@@ -47,9 +62,7 @@ export function patchImageryShader(shader: WebGLProgramParametersWithUniforms, u
       '#include <common>',
       'uniform sampler2D imageryInset;',
       'uniform float imageryInsetOn;',
-      'uniform float imageryBrightness;',
-      'uniform float imagerySaturation;',
-      'uniform float imageryContrast;',
+      IMAGERY_LOOK_GLSL,
       'uniform float imageryTransparency;',
       'uniform vec3 imageryPaper;',
       'varying vec2 vInsetUv;',
@@ -59,12 +72,20 @@ export function patchImageryShader(shader: WebGLProgramParametersWithUniforms, u
 	vec4 imageryFine = texture2D( imageryInset, vInsetUv );
 	vec2 imageryInside = step( vec2( 0.0 ), vInsetUv ) * step( vInsetUv, vec2( 1.0 ) );
 	vec4 imageryColor = mix( imageryBase, imageryFine, imageryInsetOn * imageryInside.x * imageryInside.y );
-	float imageryLuma = dot( imageryColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-	vec3 imageryRgb = max( mix( vec3( imageryLuma ), imageryColor.rgb, imagerySaturation ), 0.0 );
-	// Contrast about mid-grey in display space, where an even step looks even; 100 % is exact.
-	vec3 imageryDisplay = ( pow( imageryRgb, vec3( 1.0 / 2.2 ) ) - 0.5 ) * imageryContrast + 0.5;
-	imageryRgb = min( pow( clamp( imageryDisplay, 0.0, 1.0 ), vec3( 2.2 ) ) * imageryBrightness, 1.0 );
-	imageryColor.rgb = mix( imageryRgb, imageryPaper, imageryTransparency );
+	imageryColor.rgb = mix( imageryLook( imageryColor.rgb ), imageryPaper, imageryTransparency );
 	diffuseColor *= imageryColor;
 `)
+}
+
+export type LookUniforms = Pick<ImageryUniforms, 'imageryBrightness' | 'imagerySaturation' | 'imageryContrast'>
+
+/**
+ * Patch a vertex-coloured material (the point-cloud trees) so its colour takes the image's
+ * brightness, contrast and saturation (ADR-0050 §6). Transparency stays the image's own.
+ */
+export function patchLookShader(shader: WebGLProgramParametersWithUniforms, uniforms: LookUniforms) {
+  Object.assign(shader.uniforms, uniforms)
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\n${IMAGERY_LOOK_GLSL}`)
+    .replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = imageryLook( diffuseColor.rgb );')
 }

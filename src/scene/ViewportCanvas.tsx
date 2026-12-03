@@ -819,7 +819,7 @@ export function ViewportCanvas({
 
             <group name="live-scenario">
             {layers.trees && (
-              <PointVegetation sitePackage={sitePackage} exclude={treeExclude} />
+              <PointVegetation sitePackage={sitePackage} exclude={treeExclude} look={drape ? imageryLook : DEFAULT_IMAGERY_LOOK} />
             )}
             <MassLayer
               editor={editor}
