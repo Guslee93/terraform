@@ -12,7 +12,8 @@ function capVertices(ring: Ring): Ring {
   return out
 }
 export type BuildingDraft = { id: string; sourceId: string; footprint: Ring; height: number; minHeight: number }
-export function extractBuildings(features: readonly TileFeature[], frame: ImportFrame, origin: Origin = frame): BuildingDraft[] {
+/** `skipped` collects the source IDs of footprints that could not be repaired; they are left out rather than failing the site. */
+export function extractBuildings(features: readonly TileFeature[], frame: ImportFrame, origin: Origin = frame, skipped: string[] = []): BuildingDraft[] {
   const extent = frameBounds(frame, origin).enu
   const groups = new Map<string, { rings: Ring[]; renderHeight: number; minHeight: number }>()
   for (const [index, feature] of features.entries()) {
@@ -31,8 +32,14 @@ export function extractBuildings(features: readonly TileFeature[], frame: Import
   const buildings: BuildingDraft[] = []
   for (const [sourceId, group] of groups) {
     // Repair inputs without an area cutoff so a small seam piece can join its neighbour.
-    const inputs = group.rings.flatMap((r) => repairRing(r, 0))
-    const rings = mergeRings(inputs).flatMap((r) => repairRing(capVertices(simplifyRing(r))))
+    let rings: Ring[]
+    try {
+      const inputs = group.rings.flatMap((r) => repairRing(r, 0))
+      rings = mergeRings(inputs).flatMap((r) => repairRing(capVertices(simplifyRing(r))))
+    } catch {
+      skipped.push(sourceId)
+      continue
+    }
     for (const [part, footprint] of rings.entries()) {
       buildings.push({ id: `${sourceId}-${part}`, sourceId, footprint, height: Math.min(MAX_HEIGHT_M, Math.max(2.5, group.renderHeight - group.minHeight)), minHeight: group.minHeight })
     }

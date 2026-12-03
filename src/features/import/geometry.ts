@@ -158,7 +158,9 @@ export function repairRing(points: Ring, minimumArea = 12): Ring[] {
     catch { candidates = dissolve(ring) }
   }
   return candidates.map(normalize).flatMap(r => isSimpleRing(r) ? [r] : dissolve(r)).filter(r => {
-    if (ringArea(r) === 0 || ringArea(r) < minimumArea) return false
+    // A dissolved edge bridge can leave a zero-width sliver whose area is float noise
+    // (one vertex at y = 199.99999999999997 instead of 200), so "zero" is below 1 mm².
+    if (ringArea(r) < 1e-6 || ringArea(r) < minimumArea) return false
     if (!isSimpleRing(r)) throw new Error('Ring repair could not produce a simple polygon')
     return true
   })
