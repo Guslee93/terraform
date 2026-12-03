@@ -148,11 +148,12 @@ type ViewportProps = {
 /** Pointer travel (px) below which a press-and-release counts as a click, not an orbit. */
 const CLICK_TOLERANCE_PX = 4
 
-const VIEWPORT_BACKGROUND = '#F1F1EF'
+/** Cool light grey (owner, 3 Dec 2026): the background, the fog and the mist around the plot. */
+const VIEWPORT_BACKGROUND = '#EDEFF1'
 /** Ground plane one step below the background; fog fades it into the horizon. */
-const GROUND_COLOR = '#EBEBE8'
-const GRID_MINOR_COLOR = '#DDDDD9'
-const GRID_MAJOR_COLOR = '#D8D8D3'
+const GROUND_COLOR = '#E7E9EC'
+const GRID_MINOR_COLOR = '#D9DCE0'
+const GRID_MAJOR_COLOR = '#D3D7DC'
 const CONTEXT_COLOR = '#FAF9F6'
 const EDGE_COLOR = '#7E7D7A'
 /** One line-weight knob. 0.85 matches Hektar's thin mid-grey outline (≈ 140/255 on white walls). */
@@ -367,10 +368,9 @@ function ContextBuildings({ buildings, faded = NO_FADE }: { buildings: SitePacka
 }
 
 /**
- * Warm mid-grey, without a hue. The lit ribbon renders much paler than this value, so it has to
- * sit well below the ground colour to read as a street at site scale.
+ * Neutral light grey, the owner's pick (3 Dec 2026). The lit ribbon renders paler than this value.
  */
-const ROAD_COLOR = '#C1BEB7'
+const ROAD_COLOR = '#D3D3D3'
 
 function Streets({ roads, terrain }: { roads: SitePackage['roads']; terrain: SitePackage['terrain'] }) {
   const geometry = useMemo(

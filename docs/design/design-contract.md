@@ -43,7 +43,7 @@ Source: `src/styles/tokens.css` (spec §2). Never add a hex to a component; add 
 | `--surface` | `#F1F1EF` | Cards, panels (draft 4) |
 | `--surface-hover` | `#F5F5F3` | Card hover |
 | `--surface-paper` | `#FAFAF8` | Inset strips, parcel fill, inputs |
-| `--surface-viewport` | `#F3F3F1` | 3D viewport card |
+| `--surface-viewport` | `#EDEFF1` | 3D viewport card; cool grey (owner, 2026-12-03) |
 | `--surface-inverse` | `#141414` | Dark readouts, tooltips, toast |
 | `--ink-primary` | `#141414` | Text, primary button |
 | `--ink-secondary` | `#646461` | Secondary text, labels |
@@ -158,7 +158,7 @@ Scene colours are TypeScript constants in `src/scene/*`; they are the single sou
 
 | Element | Colour |
 |---|---|
-| Background / fog | `#F4F2EE` (`--surface-viewport`) |
+| Background / fog / mist | `#EDEFF1` (`--surface-viewport`), cool light grey (owner, 2026-12-03) |
 | Terrain | warm off-white `#F7F4EF` → `#EEEAE3` by elevation; skirt `#DCD8D1` |
 | Context buildings | single matte `#FAF9F6`, no per-use tints |
 | Context edges | `#7E7D7A` at 0.85 opacity, 1 device px, creases > 30° only — thin mid-grey outline ≈ 140/255, matched to Hektar |
@@ -169,7 +169,7 @@ Scene colours are TypeScript constants in `src/scene/*`; they are the single sou
 | Selection outline | dark blue-grey |
 | Grid | `#B9C0B6`, sections `#9AA399`; shown only in Top view or while drawing |
 | Contours | `#6F6E6A`, 1 m at 0.14, 5 m at 0.32; only when relief ≥ 2 m |
-| Streets (OSM) | `#C1BEB7`, warm light grey (half the on-screen contrast of `#ADAAA3`) well below the ground value (darkened 2026-11-11: barely visible at site scale) |
+| Streets (OSM) | `#D3D3D3`, neutral light grey, the owner's pick (2026-12-03; was warm `#C1BEB7`) |
 | Trees (OSM) | leaf-cluster canopies (18–28 jittered clumps, greens `#A9CBA0` `#8FBB8A` `#C3DAB5` `#7FAE7E` per clump), 6 variants × round/tall, branches `#A39A8C`; size 0.75–1.35×, varied by position (Codex C2) |
 | Green space (OSM park/grass/wood) | rendered ≈ `#D3DCCB` (muted sage), painted into the terrain texture |
 | Water (OSM) | rendered ≈ `#C6DCE8`, painted into the terrain texture |
