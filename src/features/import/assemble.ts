@@ -16,6 +16,7 @@ import { frameBounds, validateFrame, type ImportFrame } from './frame'
 import { ringArea } from './geometry'
 import { abortable, checkAbort } from './request'
 import { fitRoof, roofSamplePoints } from './roofFit'
+import { applyTagRoofs } from './roofTags'
 import { KARTVERKET_DTM_URL, sampleSurface, type SurfaceRaster, type SurfaceSource } from './surface'
 import { detectTrees } from './canopy'
 import { buildTerrainGrid, GRID_SIZE, terrainPoints, TerrainPolicyError, timeZoneFor, type TerrainGrid, type TerrainProvider, type TerrainSample } from './terrain'
@@ -180,7 +181,12 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
   let groundFailure = ''
   const roofs = deps.roofs
   if (!roofs || !roofs.covers(frame.latitude,frame.longitude) || sampled.provider?.verticalDatum !== roofs.verticalDatum) {
-    progress('roofs','skipped',roofs ? `${roofs.name}: no coverage on this terrain` : 'no surface model configured')
+    const reason = !roofs
+      ? 'no surface model configured'
+      : !roofs.covers(frame.latitude, frame.longitude)
+        ? `${roofs.name}: no coverage on this terrain`
+        : `${roofs.name}: roofs only fit terrain in the same vertical datum (${roofs.verticalDatum})`
+    progress('roofs','skipped',water.data ? `${reason}; OpenStreetMap roof:shape tags are used instead` : reason)
   } else {
     // The ground model rides along for the trees (ADR-0047); losing it must not cost the roofs.
     try { [surface,ground] = await step('roofs',roofs.name,()=>Promise.all([
@@ -240,7 +246,12 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
       source: provider ? `${provider.name}; ${counts.measured} measured / ${counts.water} water-surface / ${counts.river} river-surface / ${counts.estimated} estimated samples` : 'Flat zero grid — all providers unavailable; not measured terrain',
     }))
     const roofCounts = {gabled:0,flat:0,complex:0}
-    const buildings = parseBuildings(wrap({buildings:drafts.map(({id,height,footprint})=>{
+    // Outside Norway there is no matching surface model, so sloped roofs come from OpenStreetMap
+    // roof:shape tags instead (ADR-0051). The measured-lidar path keeps its behaviour unchanged.
+    const tagged = surface === null && water.data ? applyTagRoofs(drafts, water.data, frame) : null
+    const tagCount = {gabled:0}
+    const buildings = parseBuildings(wrap({buildings:drafts.map((draft, index)=>{
+      const {id, height, footprint} = draft
       const centroid = ringCentroid(footprint)
       const baseElevation = round(Math.min(...[...footprint,centroid].map(([x,y])=>sampleTerrainHeight(terrain,x,y)))-0.3)
       // Surface heights are absolute; the package is relative to the origin, the roof to the building's base.
@@ -249,14 +260,21 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
         return {x,y,z:z === null ? null : z-terrain.originElevation-baseElevation}
       })) : null
       if (fit) roofCounts[fit.kind] += 1
-      return {id,kind:'other',height:fit ? Math.min(200,Math.max(2.5,fit.height)) : height,footprint,area:round(ringArea(footprint),1),withinStudyArea:centroid.every(v=>Math.abs(v)<=studyHalf),
-        baseElevation,...(fit?.kind === 'gabled' ? {roof:fit.roof} : {})}
+      const tag = tagged?.[index]
+      if (!fit && tag) tagCount.gabled += 1
+      const roof = fit?.kind === 'gabled' ? fit.roof : tag?.roof
+      const useHeight = fit ? fit.height : tag ? tag.height : height
+      return {id,kind:'other',height:Math.min(200,Math.max(2.5,useHeight)),footprint,area:round(ringArea(footprint),1),withinStudyArea:centroid.every(v=>Math.abs(v)<=studyHalf),
+        baseElevation,...(roof ? {roof} : {})}
     })}))
     const measured = roofCounts.gabled+roofCounts.flat+roofCounts.complex
     if (measured && roofs) {
       const total = buildings.buildings.length
       warnings.find(w=>w.code === 'heights-estimated')!.message = `${measured} of ${total} building heights are measured from ${roofs.name}; the rest are OpenMapTiles render_height estimates. Not survey data.`
       warnings.find(w=>w.code === 'roofs-flat')!.message = `Roofs from ${roofs.name} (1 m lidar): ${roofCounts.gabled} pitched (drawn as simple gables), ${roofCounts.flat} flat, ${roofCounts.complex} other shapes drawn flat at their measured height; ${total-measured} not measured and kept as flat extrusions. Hipped, mansard and stepped roofs are not represented; sun, wind and noise use each building's mean roof height.`
+    } else if (tagCount.gabled) {
+      const total = buildings.buildings.length
+      warnings.find(w=>w.code === 'roofs-flat')!.message = `Roofs from OpenStreetMap roof:shape tags (illustrative): ${tagCount.gabled} of ${total} buildings pitched (drawn as simple gables), the rest flat. Hipped, pyramidal, gambrel and mansard roofs are approximated as single gables; skillion, dome, onion, sawtooth and other shapes are drawn flat. Sun, wind and noise use each building's mean roof height.`
     }
     const studyArea = parseStudyArea(wrap({label:'Study area — not a cadastral parcel',polygon:[[-studyHalf,-studyHalf],[studyHalf,-studyHalf],[studyHalf,studyHalf],[-studyHalf,studyHalf],[-studyHalf,-studyHalf]]}))
     const roads = parseRoads(wrap({roads:context.roads}))

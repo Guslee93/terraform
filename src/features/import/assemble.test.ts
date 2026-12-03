@@ -4,7 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import grunerlokkaTerrain from './__fixtures__/terrain/grunerlokka.json'
 import bjorvikaTerrain from './__fixtures__/terrain/bjorvika.json'
 import { importSite, type ImportStep } from './assemble'
-import { parseOsmXml, type OsmAreaSource } from './osm'
+import { parseOsmXml, type OsmAreaSource, type OsmData } from './osm'
+import { unproject } from './projection'
 import { kartverketSurface, type SurfaceSource } from './surface'
 import { bjorvika, fixtureTiles, grunerlokka } from './testFixtures'
 import { buildTerrainGrid, kartverketProvider, parseKartverketSamples, terrainPoints, type TerrainProvider, type TerrainSample } from './terrain'
@@ -171,6 +172,30 @@ it('keeps flat estimated roofs when the surface model fails, shows ground, or si
   const other=await importSite(grunerlokka,{tiles:fixtureTiles,terrain:[provider('Measured',measured())],roofs:levelSurface(60)},{onProgress:(step,state)=>events.push(`${step}:${state}`)})
   expect(events).toContain('roofs:skipped')
   expect(heights(other)).toEqual(heights(base))
+})
+it('draws sloped roofs from OpenStreetMap roof:shape tags where no surface model is available (ADR-0051)', async () => {
+  vi.stubGlobal('fetch',vi.fn(()=>{throw new Error('Tests must not use the network')}))
+  const base=await importSite(grunerlokka,{tiles:fixtureTiles,terrain:[fixtureTerrain(grunerlokkaTerrain)]})
+  // The real buildings of the recorded frame, expressed as OSM building ways with roof tags, so the
+  // tag path has matching geometry for every footprint (the water fixture keeps the OSM step healthy).
+  const frameData=parseOsmXml(osmXml)
+  const nodes: OsmData['nodes']=[]
+  const ways: OsmData['ways']=[]
+  base.sitePackage.buildings.buildings.forEach((building,bi)=>{
+    const refs=building.footprint.map(([x,y],vi)=>{
+      const [lat,lon]=unproject(x,y,grunerlokka.latitude,grunerlokka.longitude)
+      const id=`roof-${bi}-${vi}`
+      nodes.push({id,lon,lat,tags:{}})
+      return id
+    })
+    ways.push({id:`roofway-${bi}`,refs:[...refs,refs[0]!],tags:{building:'yes','roof:shape':'gabled'}})
+  })
+  const data:OsmData={nodes:[...frameData.nodes,...nodes],ways:[...frameData.ways,...ways],relations:frameData.relations}
+  const osm:OsmAreaSource={name:'OpenStreetMap API',attribution:'© OpenStreetMap contributors · ODbL 1.0',url:'https://api.openstreetmap.org/api/0.6',license:'ODbL 1.0',fetchArea:vi.fn(async()=>data)}
+  const result=await importSite(grunerlokka,{tiles:fixtureTiles,terrain:[fixtureTerrain(grunerlokkaTerrain)],osm})
+  expect(result.sitePackage.buildings.buildings.some(building=>building.roof)).toBe(true)
+  expect(result.warnings.find(w=>w.code==='roofs-flat')?.message).toMatch(/OpenStreetMap roof:shape tags/)
+  expect(result.warnings.find(w=>w.code==='roofs-flat')?.message).toMatch(/pitched \(drawn as simple gables\)/)
 })
 it('names a failing tile source in a failed progress event and rejects', async () => {
   const progress=vi.fn()
