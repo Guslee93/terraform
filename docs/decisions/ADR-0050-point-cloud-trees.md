@@ -5,9 +5,9 @@
 
 ## Decision
 
-1. **Trees are one `THREE.Points` object** (`src/scene/PointVegetation.tsx`). Each tree is 60 seeded points on a porous shell of its canopy ellipsoid plus 4 trunk points (`src/scene/vegetationPoints.ts`, renderer-free and unit-tested). The same trees always give the same points.
+1. **Trees are one `THREE.Points` object** (`src/scene/PointVegetation.tsx`). Each tree is 120 seeded points on a porous shell of its canopy ellipsoid plus 4 trunk points (`src/scene/vegetationPoints.ts`, renderer-free and unit-tested). The same trees always give the same points.
 2. **Placement and size are unchanged.** Water and proposed masses still remove trees (ADR-0024, D29), and each tree is sized by `treeFrame`, so laser-measured trees keep their measured height and crown (ADR-0047).
-3. **Look.** Screen-stable 2.5 px round dots in `#8CAC7C` with a little per-point variation. Colours go into the vertex buffer in linear space; gamma colours read as washed-out dust.
+3. **Look.** Screen-stable 2.5 px round dots in six foliage greens, dark to light (`VEGETATION_GREENS`). Each tree leans to its own shade, so some trees read dark and some light; inside a tree the points mix shades up to 1.5 steps either side, a little lighter at the top of the crown, with a small brightness jitter. Trunk points take the darkest green. Colours go into the vertex buffer in linear space; gamma colours read as washed-out dust.
 4. **Cost.** Distance thinning: full density within 600 m of the site origin, 40 % to 1200 m, 15 % beyond. Points take no raycasts, so they never block picking or orbiting. All render profiles draw the same points.
 5. **Exports.** The depth, white-model and analysis passes hide the points, as they hide fat lines; the still keeps them.
 

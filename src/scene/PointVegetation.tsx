@@ -8,7 +8,7 @@ import type { Vec2 } from '../lib/coordinates'
 import type { SitePackage } from '../features/sites/package'
 import { RADII } from './foliage'
 import { treeFrame } from './treeVariants'
-import { buildVegetationPoints, VEGETATION_COLOUR } from './vegetationPoints'
+import { buildVegetationPoints } from './vegetationPoints'
 
 /** Fixed seed: the same trees always give the same points. */
 const SEED = 0x51f1c3
@@ -54,11 +54,9 @@ function lodBand(distance: number): 0 | 1 | 2 {
 export function PointVegetation({
   sitePackage,
   exclude,
-  colour = VEGETATION_COLOUR,
 }: {
   sitePackage: SitePackage
   exclude?: readonly (readonly Vec2[])[]
-  colour?: string
 }) {
   const { trees, terrain, landcover } = sitePackage
   const sprite = useMemo(makeRoundSprite, [])
@@ -80,8 +78,8 @@ export function PointVegetation({
         trunk: frame.branchScale,
       }
     })
-    return buildVegetationPoints(placed, SEED, colour)
-  }, [trees, terrain, landcover, exclude, colour])
+    return buildVegetationPoints(placed, SEED)
+  }, [trees, terrain, landcover, exclude])
 
   const gl = useThree((state) => state.gl)
   const dpr = gl.getPixelRatio()

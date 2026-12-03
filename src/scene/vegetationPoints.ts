@@ -24,7 +24,7 @@ export type VegetationTree = {
 export type VegetationLod = {
   /** Positions x, y, z per point (local ENU with y up, z = -north). */
   readonly positions: Float32Array
-  /** Per-point RGB (0–1) with a slight variation around the base colour. */
+  /** Per-point RGB (0–1, linear): each tree's own green, mixed with its neighbours in the palette. */
   readonly colors: Float32Array
 }
 
@@ -35,11 +35,11 @@ export type VegetationPoints = {
 }
 
 /** Points per tree: canopy + trunk. */
-const CANOPY_POINTS = 60
+const CANOPY_POINTS = 120
 const TRUNK_POINTS = 4
 
-/** The foliage green the points cluster around. Kept in the same family as the mesh tree greens. */
-export const VEGETATION_COLOUR = '#8CAC7C'
+/** Foliage greens, dark to light. Each tree leans to one; its points mix in the shades either side. */
+export const VEGETATION_GREENS = ['#2E4A2B', '#3D5F34', '#4F743F', '#66894C', '#82A266', '#9DB883'] as const
 
 /** Small seeded PRNG (same mulberry32 as foliage.ts), so variety is stable across loads. */
 function mulberry32(seed: number): () => number {
@@ -109,10 +109,11 @@ function stride3(array: Float32Array, keepMod: number, keepLess: number): Float3
 export function buildVegetationPoints(
   trees: readonly VegetationTree[],
   seed: number,
-  baseColourHex: string = VEGETATION_COLOUR,
+  greens: readonly string[] = VEGETATION_GREENS,
 ): VegetationPoints {
   const random = mulberry32(seed)
-  const base = hexToLinearRgb(baseColourHex)
+  const palette = greens.map(hexToLinearRgb)
+  const last = palette.length - 1
   const positions: number[] = []
   const colors: number[] = []
   const dir: [number, number, number] = [0, 0, 0]
@@ -120,6 +121,8 @@ export function buildVegetationPoints(
   for (const tree of trees) {
     const [radiusX, radiusY, radiusZ] = tree.radii
     const centreY = tree.ground + tree.canopyY
+    // The tree's own shade: anywhere along the palette, so some trees read dark and some light.
+    const shade = random() * last
 
     for (let point = 0; point < CANOPY_POINTS; point += 1) {
       direction(random, dir)
@@ -130,14 +133,27 @@ export function buildVegetationPoints(
         centreY + dir[1] * radiusY * shell,
         -tree.north + dir[2] * radiusZ * shell,
       )
-      const jitter = 0.9 + 0.2 * random()
-      colors.push(base[0] * jitter, base[1] * jitter, base[2] * jitter)
+      // Mix inside the tree: up to 1.5 palette steps either side of its shade, a touch lighter
+      // towards the top of the crown (sunlit) and darker below, then a small brightness jitter.
+      const at = Math.min(last, Math.max(0, shade + (random() - 0.5) * 3 + dir[1] * 0.6))
+      const low = Math.floor(at)
+      const mix = at - low
+      const black: [number, number, number] = [0, 0, 0]
+      const a = palette[low] ?? black
+      const b = palette[Math.min(last, low + 1)] ?? black
+      const jitter = 0.88 + 0.24 * random()
+      colors.push(
+        (a[0] + (b[0] - a[0]) * mix) * jitter,
+        (a[1] + (b[1] - a[1]) * mix) * jitter,
+        (a[2] + (b[2] - a[2]) * mix) * jitter,
+      )
     }
     for (let point = 0; point < TRUNK_POINTS; point += 1) {
       const t = (point + 0.5) / TRUNK_POINTS
       positions.push(tree.east, tree.ground + tree.trunk * t, -tree.north)
       const jitter = 0.82 + 0.12 * random()
-      colors.push(base[0] * jitter * 0.9, base[1] * jitter * 0.85, base[2] * jitter * 0.85)
+      const trunk: [number, number, number] = palette[0] ?? [0, 0, 0]
+      colors.push(trunk[0] * jitter, trunk[1] * jitter, trunk[2] * jitter)
     }
   }
 
