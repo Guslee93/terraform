@@ -45,7 +45,7 @@ import type { FlowResult } from '../features/analysis/flowRunner'
 import type { RoofSolarValue } from '../features/analysis/roofSolar'
 import { DEFAULT_WIND, displayAt, flowAtHeight, windCaption, windDrawLift, type WindSettings, type WindBaseline, type ClimateOverlay } from '../features/analysis/climateView'
 import { MassLayer, type MassAnnotation } from './MassLayer'
-import { Trees } from './Trees'
+import { PointVegetation } from './PointVegetation'
 import { visibleTierFootprints } from './massFootprints'
 import { webglRendererName } from './rendererTier'
 import { createFrameBudget, downgrade, RENDER_PROFILES, resolveProfile, type RenderPreference, type RenderProfile } from './renderQuality'
@@ -819,11 +819,7 @@ export function ViewportCanvas({
 
             <group name="live-scenario">
             {layers.trees && (
-              <Trees
-                sitePackage={sitePackage}
-                exclude={treeExclude}
-                detail={profile === 'low' ? 'simple' : 'full'}
-              />
+              <PointVegetation sitePackage={sitePackage} exclude={treeExclude} />
             )}
             <MassLayer
               editor={editor}
