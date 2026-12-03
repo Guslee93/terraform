@@ -59,6 +59,6 @@ describe('buildVegetationPoints', () => {
 
   it('keeps the foliage visible against the scene ground', () => {
     // The ground plane is a light warm grey; a "vanishing dust" green would fail this.
-    for (const green of VEGETATION_GREENS) expect(contrastRatio(green, '#EBEBE8')).toBeGreaterThanOrEqual(1.6)
+    for (const green of VEGETATION_GREENS) expect(contrastRatio(green, '#E7E9EC')).toBeGreaterThanOrEqual(1.6)
   })
 })
