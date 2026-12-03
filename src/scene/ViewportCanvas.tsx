@@ -297,7 +297,12 @@ function ImageryCredits({ imagery }: { imagery: ReturnType<typeof useImagery> })
         <div className="flex items-end max-sm:flex-col">
           {/* On phones the credits sit above the logo, so the corner stays narrow and clear of the
               compass. Mapbox's wordmark at its own size (88 × 23 px), never restyled (ADR-0049). */}
-          <p className="whitespace-nowrap rounded-chip bg-surface/90 px-2 py-0.5 text-right text-ink-secondary">{imagery.credits}</p>
+          <p className="whitespace-nowrap rounded-chip bg-surface/90 px-2 py-0.5 text-right text-ink-secondary">
+            {/* A provider whose terms ask for a link gets one (GeoDanmark, ADR-0050); only the link takes the pointer. */}
+            {imagery.creditsUrl
+              ? <a href={imagery.creditsUrl} target="_blank" rel="noreferrer" className="pointer-events-auto underline decoration-dotted underline-offset-2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">{imagery.credits}</a>
+              : imagery.credits}
+          </p>
           {imagery.logo && <img src={imagery.logo.src} alt={imagery.logo.label} className="mx-[10px] mt-[10px] mb-[5px] h-[23px] w-auto" />}
         </div>
       )}

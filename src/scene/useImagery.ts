@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
-import { activeImageryProvider } from '../features/imagery/mapbox'
+import { configuredKeys, imageryProvidersFor } from '../features/imagery/sources'
 import { drawMosaic, ImageryError, loadMosaic, planMosaic, type ImageryProvider, type Mosaic } from '../features/imagery/provider'
 import { drapeUvs, INSET_MAX_TILES, insetBounds, terrainBounds, type Origin } from '../features/imagery/tiles'
 import type { Vec2Tuple } from '../features/sites/manifest'
@@ -11,11 +11,11 @@ export type DrapeLayer = { texture: CanvasTexture; uvs: Float32Array }
 export type Drape = DrapeLayer & { inset?: DrapeLayer }
 export type ImageryState =
   | { status: 'off' | 'loading' }
-  | { status: 'ready'; drape: Drape; credits: string; logo: ImageryProvider['logo']; tiles: number }
+  | { status: 'ready'; drape: Drape; credits: string; creditsUrl?: string; logo: ImageryProvider['logo']; tiles: number }
   | { status: 'failed'; message: string }
 
-/** One provider for the whole page. */
-const provider = activeImageryProvider()
+/** The keys this build has, read once. */
+const keys = configuredKeys()
 
 function drapeLayer(mosaic: Mosaic, terrain: TerrainData, origin: Origin): DrapeLayer {
   const texture = new CanvasTexture(mosaic.canvas)
@@ -31,33 +31,45 @@ export function mergeCredits(...credits: string[]): string {
 
 /**
  * Satellite imagery for the site's terrain (ADR-0046). Loads the first time the ground is shown,
- * keeps it in memory for the site, and falls back to the land-cover tint on any failure. The
+ * keeps it in memory for the site. The site's sources are tried best first (ADR-0050: the national
+ * orthophoto, then Mapbox); when every one fails, the land-cover tint stays. The
  * base image shows first; the sharper inset over the study area follows, and its failure only
  * leaves the base in place.
  */
 export function useImagery(terrain: TerrainData, origin: Origin, studyArea: readonly Vec2Tuple[] | null, enabled: boolean): ImageryState {
   const siteKey = `${origin.latitude},${origin.longitude},${terrain.minX},${terrain.maxY}`
   const [state, setState] = useState<{ key: string; value: ImageryState; done: boolean } | null>(null)
-  const wanted = !!provider && enabled && (state?.key !== siteKey || !state.done)
+  const providers = useMemo(() => imageryProvidersFor(origin, keys), [origin])
+  const wanted = providers.length > 0 && enabled && (state?.key !== siteKey || !state.done)
 
   useEffect(() => {
-    if (!provider || !wanted) return
+    if (!wanted) return
     const controller = new AbortController()
     const { signal } = controller
-    const ready = (drape: Drape, credits: string, tiles: number): ImageryState => ({ status: 'ready', drape, credits, logo: provider.logo, tiles })
     void (async () => {
-      let base: Mosaic
-      try {
-        base = await loadMosaic(provider, terrainBounds(terrain, origin), signal)
-      } catch (error: unknown) {
-        if (signal.aborted) return
-        const message = error instanceof ImageryError && error.reason === 'quota'
+      let base: Mosaic | undefined
+      let provider: ImageryProvider | undefined
+      let lastError: unknown
+      for (const candidate of providers) {
+        try {
+          base = await loadMosaic(candidate, terrainBounds(terrain, origin), signal)
+          provider = candidate
+          break
+        } catch (error: unknown) {
+          if (signal.aborted) return
+          if (import.meta.env.DEV) console.warn(`[imagery] ${candidate.id}`, error)
+          lastError = error
+        }
+      }
+      if (!base || !provider) {
+        const message = lastError instanceof ImageryError && lastError.reason === 'quota'
           ? 'Satellite imagery unavailable today (daily limit reached). Showing map colours.'
           : 'Satellite imagery unavailable. Showing map colours.'
-        if (import.meta.env.DEV) console.warn('[imagery]', error)
         setState({ key: siteKey, value: { status: 'failed', message }, done: true })
         return
       }
+      const { logo, creditsUrl } = provider
+      const ready = (drape: Drape, credits: string, tiles: number): ImageryState => ({ status: 'ready', drape, credits, creditsUrl, logo, tiles })
       const drape: Drape = drapeLayer(base, terrain, origin)
       drape.texture.channel = 1 // the drape's own UV set
       setState({ key: siteKey, value: ready(drape, base.credits, base.tiles), done: !studyArea })
@@ -80,7 +92,7 @@ export function useImagery(terrain: TerrainData, origin: Origin, studyArea: read
       }
     })()
     return () => controller.abort()
-  }, [wanted, siteKey, terrain, origin, studyArea])
+  }, [wanted, siteKey, terrain, origin, studyArea, providers])
 
   const current = state?.key === siteKey ? state.value : null
   // Disposed by texture, not by state: the inset arriving must not dispose the base still on screen.

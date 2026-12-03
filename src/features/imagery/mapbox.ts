@@ -24,10 +24,3 @@ export function mapboxSatellite(token: string): ImageryProvider {
     },
   }
 }
-
-/** The configured provider, or null: no token, unit tests and Playwright runs keep the plain ground. */
-export function activeImageryProvider(): ImageryProvider | null {
-  const token = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined
-  if (!token || import.meta.env.MODE === 'test' || navigator.webdriver) return null
-  return mapboxSatellite(token)
-}

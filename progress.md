@@ -1510,3 +1510,12 @@ The owner accepted all eight recommendations (`docs/reviews/build-foundation-rep
 - Failed attempt: Kartverket's old `opencache.statkart.no` NiB WMTS refuses connections (domain closed in 2024).
 
 - Live check (375 px): the credit chip covered the compass after the Mapbox switch; below 640 px the credits now stack above the logo.
+
+## Session: 2026-12-03 — Danish national orthophoto (ADR-0050)
+
+- Researched the free national orthophotos. Denmark: GeoDanmark Ortofoto forår, WMTS in Web Mercator, free token. Sweden: the free *Ortofoto Nedladdning* answers `401 Basic` without credentials (probed) and needs a legal review; *Ortofoto Visning* costs a fee. Plan in `docs/plans/nordic-orthophoto-plan.md`; the owner chose to build Denmark now, apply for Sweden, fall back to Mapbox, and leave Finland out.
+- Added the GeoDanmark provider, a hand-drawn Denmark outline (tests: Copenhagen and Helsingør in; Malmö, Helsingborg, Ven, Flensburg and Sylt out), ordered sources per site, and a Mapbox fallback in `useImagery`. The credit links to GeoDanmark's terms, as they ask.
+- Browser check with a deliberately invalid key on an Aarhus import: the Danish request failed and the ground fell back calmly to map colours (no Mapbox token locally). The browser saw "Failed to fetch", not a 401. Datafordeler's own endpoint sends no CORS header when it refuses a key, so the provider now uses Dataforsyningen's gateway (`orto_foraar_webm_DAF`), which echoes the origin on the same refusal.
+- Failed attempt: importing a 400 m frame on Nørrebrogade, Copenhagen, stopped at buildings with "Ring repair could not produce a simple polygon". That is an import bug, not an imagery bug, and is not addressed here.
+- `npm run lint`, `npm run test` and `npm run build` pass. Real Danish tiles are not checked yet: there is no Dataforsyningen token locally or in Vercel.
+
