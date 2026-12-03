@@ -1510,3 +1510,14 @@ The owner accepted all eight recommendations (`docs/reviews/build-foundation-rep
 - Failed attempt: Kartverket's old `opencache.statkart.no` NiB WMTS refuses connections (domain closed in 2024).
 
 - Live check (375 px): the credit chip covered the compass after the Mapbox switch; below 640 px the credits now stack above the logo.
+
+## Session: 2026-12-03 — Sloped roofs from OSM `roof:shape` tags (ADR-0051)
+
+- Non-Norway imports (Copenhagen, Malmö, Göteborg, Stockholm, Aarhus …) now draw a sloped gable
+  where OpenStreetMap says the roof is sloped, instead of a flat box.
+- New `src/features/import/roofTags.ts` (+ 9 tests) reads `roof:shape` / `roof:angle` /
+  `roof:orientation` / `roof:ridge:direction` from the OSM bbox already fetched for water and
+  trees, matches each tile footprint to its OSM outline by mutual centroid containment (area ratio
+  ≤ 5), and reuses the ADR-0022 gable. It applies only when there is no surface model
+  (`surface === null`), so Norway's measured-lidar behaviour is unchanged.
+- `npm run lint`, `npm run test` (1263 passed, 4 skipped) and `npm run build` pass.
