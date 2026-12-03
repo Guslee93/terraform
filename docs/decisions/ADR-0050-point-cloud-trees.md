@@ -10,6 +10,7 @@
 3. **Look.** Screen-stable 2.5 px round dots in six foliage greens, dark to light (`VEGETATION_GREENS`). Each tree leans to its own shade, so some trees read dark and some light; inside a tree the points mix shades up to 1.5 steps either side, a little lighter at the top of the crown, with a small brightness jitter. Trunk points take the darkest green. Colours go into the vertex buffer in linear space; gamma colours read as washed-out dust.
 4. **Cost.** Distance thinning: full density within 600 m of the site origin, 40 % to 1200 m, 15 % beyond. Points take no raycasts, so they never block picking or orbiting. All render profiles draw the same points.
 5. **Exports.** The depth, white-model and analysis passes hide the points, as they hide fat lines; the still keeps them.
+6. **The image's look applies to the trees.** While the satellite image is shown, its Brightness, Contrast and Saturation sliders (ADR-0046 §12) apply to the tree points too, through the same GLSL (`IMAGERY_LOOK_GLSL`, `patchLookShader`), so photo and trees stay in one key. Transparency stays the image's own: the trees never fade. Without the image, and in exports, the trees take the default look.
 
 ## Consequences
 
