@@ -22,3 +22,7 @@ the User-Agent `TerraformPortfolio/0.1 (D22 site-import fixture recorder; archit
   OpenStreetMap reader be tested offline and without depending on a live endpoint
   (ADR-0027). Its coordinates follow the ODbL-derived geometry of OpenStreetMap.
 - Do not re-record except when these endpoints change; keep the date column honest.
+- `openfreemap-norrebro-15392170.json` was extracted on **2026-12-03 UTC**: one polygon of OSM building 15392170
+  (`render_height` 5) decoded from the OpenFreeMap z14 tiles of the 400 m Nørrebrogade frame (Photon's first answer
+  for "Nørrebrogade, København"), plus that frame. ODbL 1.0 — © OpenMapTiles © OpenStreetMap contributors.
+  Its clip along the frame's north edge once failed the whole import.

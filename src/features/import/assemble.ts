@@ -26,7 +26,7 @@ import type { OsmAreaSource } from './osm'
 
 export type ImportStep = 'tiles' | 'buildings' | 'water' | 'context' | 'terrain' | 'roofs' | 'assemble'
 export type ImportWarning = {
-  code: 'terrain-estimated' | 'terrain-water' | 'terrain-river' | 'terrain-flat' | 'heights-estimated' | 'trees-unavailable' | 'trees-measured' | 'roofs-flat' | 'water-coarse'
+  code: 'terrain-estimated' | 'terrain-water' | 'terrain-river' | 'terrain-flat' | 'heights-estimated' | 'trees-unavailable' | 'trees-measured' | 'roofs-flat' | 'water-coarse' | 'buildings-skipped'
   message: string
 }
 export type ImportResult = { sitePackage: SitePackage; warnings: ImportWarning[]; timings: Record<ImportStep, number> }
@@ -94,7 +94,9 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
   })
   checkAbort(signal)
   const drafts = await step('buildings',deps.tiles.name,()=>{
-    const buildings = extractBuildings(features,frame)
+    const skipped: string[] = []
+    const buildings = extractBuildings(features,frame,frame,skipped)
+    if (skipped.length) warnings.push({code:'buildings-skipped',message:`${skipped.length} building ${skipped.length === 1 ? 'footprint' : 'footprints'} from the map tiles could not be repaired into a simple outline and ${skipped.length === 1 ? 'is' : 'are'} left out (OpenStreetMap ${skipped.join(', ')}).`})
     if (buildings.length > 2500) throw new Error('Import exceeds the 2,500-building budget')
     return buildings
   })

@@ -1510,3 +1510,11 @@ The owner accepted all eight recommendations (`docs/reviews/build-foundation-rep
 - Failed attempt: Kartverket's old `opencache.statkart.no` NiB WMTS refuses connections (domain closed in 2024).
 
 - Live check (375 px): the credit chip covered the compass after the Mapbox switch; below 640 px the credits now stack above the logo.
+
+## Session: 2026-12-03 — Copenhagen import: one footprint stopped the site
+
+- A 400 m import on Nørrebrogade, København failed at Buildings: "Ring repair could not produce a simple polygon". Reproduced against the live OpenFreeMap tiles: only OSM building 15392170 failed.
+- Cause: the frame's north edge (y = 200 m) clips the block into two parts joined by a doubled edge. `unkinkPolygon` kept the bridge; the dissolve fallback then left a zero-width sliver of ~6e-13 m² (one vertex at y = 199.99999999999997). `repairRing` dropped only rings of area exactly 0, so the sliver reached the simplicity check and threw.
+- Fix: `repairRing` treats an area under 1 mm² as zero. Safety net: `extractBuildings` skips a building whose footprint still cannot be repaired, and the import shows a `buildings-skipped` warning naming it, instead of stopping the site.
+- Tests: the clipped ring in `geometry.test.ts`; the recorded footprint (`__fixtures__/openfreemap-norrebro-15392170.json`) in `buildings.test.ts`. Both fail without the fix; with only the epsilon reverted, the building test shows the skip path catching it.
+- `npm run lint`, `npm run test` (1247 passed, 4 skipped) and `npm run build` pass. Checked in the browser: the Nørrebrogade 400 m frame opens in 3D with no skipped building (`docs/screenshots/import-norrebrogade-400m.jpg`).

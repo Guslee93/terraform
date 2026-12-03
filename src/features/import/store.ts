@@ -28,7 +28,7 @@ function date(value: unknown, field: string): string {
 /** Exhaustive over the union, so a new warning code fails to compile until it is listed here. */
 const WARNING_CODES = {
   'terrain-estimated': true, 'terrain-water': true, 'terrain-river': true, 'terrain-flat': true,
-  'heights-estimated': true, 'trees-unavailable': true, 'trees-measured': true, 'roofs-flat': true, 'water-coarse': true,
+  'heights-estimated': true, 'trees-unavailable': true, 'trees-measured': true, 'roofs-flat': true, 'water-coarse': true, 'buildings-skipped': true,
 } satisfies Record<ImportWarning['code'], true>
 const isWarningCode = (code: unknown): code is ImportWarning['code'] => typeof code === 'string' && Object.hasOwn(WARNING_CODES, code)
 

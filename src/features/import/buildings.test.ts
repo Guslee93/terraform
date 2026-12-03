@@ -6,6 +6,7 @@ import { unproject } from './projection'
 import { isSimpleRing } from '../../lib/polygon'
 import { grunerlokka, tileFeatures } from './testFixtures'
 import type { TileFeature } from './tiles'
+import norrebro from './__fixtures__/openfreemap-norrebro-15392170.json'
 function feature(ring: Ring, id?: number, props: TileFeature['properties'] = {}): TileFeature {
   const coordinates = [...ring,ring[0]!].map(([x,y]) => unproject(x,y,grunerlokka.latitude,grunerlokka.longitude).reverse())
   return { layer:'building',id,properties:{render_height:20,render_min_height:5,...props},geometry:{type:'Polygon',coordinates:[coordinates]} }
@@ -75,4 +76,15 @@ it('coarsens an outline with more vertices than the package accepts', () => {
   expect(result[0]!.footprint.length).toBeLessThanOrEqual(200)
   expect(isSimpleRing(result[0]!.footprint)).toBe(true)
   expect(ringArea(result[0]!.footprint)).toBeGreaterThan(5000)
+})
+it('imports the Nørrebrogade footprint whose north-edge clip left a float-noise sliver (OSM 15392170)', () => {
+  // The 400 m frame's north edge cuts this U-shaped block into two parts joined by a doubled
+  // edge; repair used to keep a zero-width sliver of area ~6e-13 m² and fail the whole import.
+  const feature: TileFeature = {...norrebro.feature,geometry:{type:'Polygon',coordinates:norrebro.feature.geometry.coordinates}}
+  const skipped: string[] = []
+  const result = extractBuildings([feature],norrebro.frame,norrebro.frame,skipped)
+  expect(skipped).toEqual([])
+  expect(result).toHaveLength(2)
+  expect(result.every(b=>isSimpleRing(b.footprint))).toBe(true)
+  expect(result.reduce((sum,b)=>sum+ringArea(b.footprint),0)).toBeGreaterThan(1000)
 })
