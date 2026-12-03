@@ -1502,3 +1502,9 @@ The owner accepted all eight recommendations (`docs/reviews/build-foundation-rep
 - Replaced the screen-space vignette with mist in the scene: `PlotMistEffect` in the composer keeps the plot's bounding box (+10 m) clear, fades the context into the viewport colour with noise banks, adds a ray-marched low cloud layer over the ring, and is solid before the terrain's edge. `plotMistFrame` places it; two unit tests.
 - Runs on High and Balanced at every width (phones included; the composer now mounts below 640 px with AO off there), not on Low. The export still carries it; the other export passes do not.
 - Checked in the browser on Compact Infill and Sloped Edge at 1440×900, including a red-tinted debug render of the mist field (reverted). Satellite imagery was off locally; frame timing could not be measured (browser pane hidden).
+
+## Session: 2026-12-03 — Satellite imagery back (ADR-0049)
+
+- Live site showed "Satellite imagery unavailable": Google's `createSession` answers 403 *satellite tiles and 3D tiles are not available for your account and region* (EEA billing, Google notice effective 8 July 2025).
+- Compared sources over Compact Infill at the same ground scale: Mapbox Satellite (aerial, straight down) sharpest; Esri World Imagery 0.31 m WorldView-3 (Mar 2026) second; MapTiler softest. Norge i bilder is *Norge digitalt begrenset*. Replaced the Google provider with Mapbox (`VITE_MAPBOX_TOKEN`, owner sets it in Vercel).
+- Failed attempt: Kartverket's old `opencache.statkart.no` NiB WMTS refuses connections (domain closed in 2024).

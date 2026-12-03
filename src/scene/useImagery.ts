@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
-import { activeImageryProvider } from '../features/imagery/google'
+import { activeImageryProvider } from '../features/imagery/mapbox'
 import { drawMosaic, ImageryError, loadMosaic, planMosaic, type ImageryProvider, type Mosaic } from '../features/imagery/provider'
 import { drapeUvs, INSET_MAX_TILES, insetBounds, terrainBounds, type Origin } from '../features/imagery/tiles'
 import type { Vec2Tuple } from '../features/sites/manifest'
@@ -14,7 +14,7 @@ export type ImageryState =
   | { status: 'ready'; drape: Drape; credits: string; logo: ImageryProvider['logo']; tiles: number }
   | { status: 'failed'; message: string }
 
-/** One provider (and so one Google session) for the whole page. */
+/** One provider for the whole page. */
 const provider = activeImageryProvider()
 
 function drapeLayer(mosaic: Mosaic, terrain: TerrainData, origin: Origin): DrapeLayer {
