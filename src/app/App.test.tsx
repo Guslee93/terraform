@@ -77,6 +77,7 @@ describe('application routes', () => {
     expect(footer.getByText(/constraints are illustrative and not planning advice/)).toBeInTheDocument()
     expect(footer.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeInTheDocument()
     expect(footer.getByRole('link', { name: '© Kartverket' })).toBeInTheDocument()
+    expect(footer.getByText(/Code and design © 2026 Gustave Kamanzi\. All rights reserved\./)).toBeInTheDocument()
   })
 
   it('provides recovery links for a missing page', () => {

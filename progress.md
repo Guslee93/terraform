@@ -1510,3 +1510,9 @@ The owner accepted all eight recommendations (`docs/reviews/build-foundation-rep
 - Failed attempt: Kartverket's old `opencache.statkart.no` NiB WMTS refuses connections (domain closed in 2024).
 
 - Live check (375 px): the credit chip covered the compass after the Mapbox switch; below 640 px the credits now stack above the logo.
+
+## Session: 2026-12-04 — Licence and copyright
+
+- Found `Guslee93/terraform` public with no licence, and production builds emitting source maps (the live site answered 403 for `.map` files).
+- Added an all-rights-reserved `LICENSE` (third-party data, imagery and packages keep their own terms), a README Licence section, and "Code and design © 2026 Gustave Kamanzi. All rights reserved." on the landing and site footers (unit test added). Removed `sourcemap: true` from `vite.config.ts`.
+- Not done here: making the repository private is the owner's decision (on GitHub Free it would stop the two `main` rulesets from being enforced).

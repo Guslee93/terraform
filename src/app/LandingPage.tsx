@@ -67,6 +67,7 @@ export function LandingPage() {
       <footer className="relative z-10 px-4 pb-6 sm:px-7">
         <p className="mx-auto max-w-xl text-balance text-center text-caption text-ink-secondary">
           Screening from open map data — not engineering. Buildings © OpenStreetMap contributors · Terrain © Kartverket.
+          {' '}Code and design © 2026 Gustave Kamanzi. All rights reserved.
         </p>
       </footer>
     </div>
