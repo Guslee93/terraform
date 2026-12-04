@@ -6,7 +6,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Grid, Line, OrbitControls } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
-import { DoubleSide, EdgesGeometry, Float32BufferAttribute, MeshStandardMaterial, NeutralToneMapping, PMREMGenerator, Vector3, type WebGLProgramParametersWithUniforms } from 'three'
+import { DoubleSide, EdgesGeometry, Float32BufferAttribute, MeshStandardMaterial, NeutralToneMapping, NotEqualStencilFunc, PMREMGenerator, ReplaceStencilOp, Vector3, type WebGLProgramParametersWithUniforms } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { CameraPresetId } from '../features/sites/manifest'
 import type { SitePackage } from '../features/sites/package'
@@ -371,6 +371,8 @@ function ContextBuildings({ buildings, faded = NO_FADE }: { buildings: SitePacka
  * Neutral light grey, the owner's pick (3 Dec 2026). The lit ribbon renders paler than this value.
  */
 const ROAD_COLOR = '#D3D3D3'
+/** 15% see-through, so the ground image shows under the streets (owner's pick, 4 Dec 2026). */
+const ROAD_OPACITY = 0.85
 
 function Streets({ roads, terrain }: { roads: SitePackage['roads']; terrain: SitePackage['terrain'] }) {
   const geometry = useMemo(
@@ -385,6 +387,15 @@ function Streets({ roads, terrain }: { roads: SitePackage['roads']; terrain: Sit
         color={ROAD_COLOR}
         roughness={1}
         metalness={0}
+        transparent
+        opacity={ROAD_OPACITY}
+        depthWrite={false}
+        // The ribbons overlap at every joint and crossing; the stencil lets each pixel take the
+        // road once, so overlaps are not darker. Cleared every frame with the depth buffer.
+        stencilWrite
+        stencilRef={1}
+        stencilFunc={NotEqualStencilFunc}
+        stencilZPass={ReplaceStencilOp}
         polygonOffset
         polygonOffsetFactor={-2}
         polygonOffsetUnits={-2}
@@ -752,7 +763,7 @@ export function ViewportCanvas({
             onCreated={({ gl }) => setRendererName(webglRendererName(gl))}
             dpr={[1, 1.75]}
             // Neutral tone mapping keeps white-model albedo white; ACES greys it down.
-            gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping }}
+            gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping, stencil: true }}
             camera={{
               position: initialPosition,
               fov: initialPreset.fov ?? 32,
