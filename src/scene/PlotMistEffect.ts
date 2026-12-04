@@ -1,5 +1,5 @@
 import { Effect, EffectAttribute } from 'postprocessing'
-import { Color, Matrix4, Uniform, Vector4, type Camera } from 'three'
+import { Color, Matrix4, Uniform, Vector4, type Camera, type WebGLRenderer, type WebGLRenderTarget } from 'three'
 import type { MistFrame } from './siteGeometry'
 
 /**
@@ -10,6 +10,8 @@ import type { MistFrame } from './siteGeometry'
  * too, marched along each view ray, so mist lies in front of buildings and not only on them. By
  * the outer edge of the ring the mist is solid, so the edge of the terrain block is never seen.
  * Runs in linear light before tone mapping, so solid mist matches the background exactly.
+ * The wisps and banks drift slowly south (down the screen in plan); the ring itself stays put.
+ * Reduced motion holds them still.
  */
 const fragmentShader = /* glsl */ `
 uniform mat4 mistProjInv;
@@ -18,6 +20,7 @@ uniform vec4 mistPlot; // centre x, centre z, half width, half depth of the clea
 uniform float mistWidth; // from the clear box to solid mist (m)
 uniform float mistBase; // lowest ground (m)
 uniform vec3 mistColor;
+uniform float mistDrift; // how far the wisps have drifted south (m)
 
 float mistHash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -54,7 +57,7 @@ float cloudDensity(vec3 p) {
   float ring = smoothstep(0.05, 0.4, reach) * (1.0 - smoothstep(0.85, 1.2, reach));
   if (ring <= 0.0) return 0.0;
   float h = max(p.y - mistBase, 0.0);
-  float puffs = smoothstep(0.42, 0.72, mistFbm(p.xz / 55.0 + vec2(h / 25.0, 0.0)));
+  float puffs = smoothstep(0.42, 0.72, mistFbm((p.xz - vec2(0.0, mistDrift)) / 55.0 + vec2(h / 25.0, 0.0)));
   return ring * puffs * exp(-h / 14.0);
 }
 
@@ -94,7 +97,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   vec3 world = (mistCamWorld * vec4(view.xyz / view.w, 1.0)).xyz;
   float reach = mistReach(world.xz);
   // Banks and wisps, sheared with height so walls carry streaks; none inside the clear box.
-  float wisps = (mistFbm(world.xz / 70.0 + world.y / 45.0) - 0.5) * 0.9 * smoothstep(0.0, 0.35, reach);
+  float wisps = (mistFbm((world.xz - vec2(0.0, mistDrift)) / 70.0 + world.y / 45.0) - 0.5) * 0.9 * smoothstep(0.0, 0.35, reach);
   // Lying mist: roofs stand out of it a little longer than the ground.
   float lift = clamp((world.y - mistBase) / 60.0, 0.0, 1.0) * 0.3;
   float mist = max(smoothstep(0.0, 1.0, reach + wisps - lift), smoothstep(0.85, 1.0, reach));
@@ -103,6 +106,10 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   outputColor = vec4(mix(inputColor.rgb, mistColor, mist), inputColor.a);
 }
 `
+
+/** Metres per second the mist drifts south: slow enough to notice only by watching. */
+const MIST_DRIFT_M_PER_S = 2.5
+const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export class PlotMistEffect extends Effect {
   private readonly camera: Camera
@@ -121,6 +128,7 @@ export class PlotMistEffect extends Effect {
         ['mistWidth', new Uniform(frame.width)],
         ['mistBase', new Uniform(frame.base)],
         ['mistColor', new Uniform(new Color(color))],
+        ['mistDrift', new Uniform(0)],
       ]),
     })
     this.camera = camera
@@ -128,7 +136,10 @@ export class PlotMistEffect extends Effect {
     this.cameraWorld = cameraWorld
   }
 
-  override update() {
+  override update(_renderer: WebGLRenderer, _input: WebGLRenderTarget, deltaTime?: number) {
+    // Scene +z is south. Capped step so a backgrounded tab does not jump the mist on return.
+    const drift = this.uniforms.get('mistDrift')
+    if (drift && !reducedMotion()) drift.value = (drift.value as number) + MIST_DRIFT_M_PER_S * Math.min(deltaTime ?? 0, 0.1)
     // The render pass has just drawn this frame, so the camera's matrices are current.
     this.projectionInverse.copy(this.camera.projectionMatrixInverse)
     this.cameraWorld.copy(this.camera.matrixWorld)
