@@ -10,7 +10,7 @@ import { ringWithRidgeVertices, roofHeightAt } from '../features/sites/roof'
 import { roofTriangles } from './roofGeometry'
 import { sampleTerrainHeight, terrainHeightRange } from '../features/sites/geometry'
 import type { ContourSegment } from '../features/sites/contours'
-import type { Vec2 } from '../lib/coordinates'
+import type { Vec2, Vec3 } from '../lib/coordinates'
 
 // Near-white ground; elevation tint stays under 4% so separation comes from light, not hue.
 export const LOW_TERRAIN = new Color('#F7F4EF')
@@ -245,12 +245,14 @@ export function createContextGeometry(buildings: readonly ContextBuilding[]): Bu
 /** Lift (m) that keeps contour lines just above the terrain surface they lie on. */
 const CONTOUR_LIFT = 0.15
 
-/** Contour segments as scene-space point pairs for a wide `<Line segments>`. */
-export function contourLinePoints(segments: readonly ContourSegment[]): [number, number, number][] {
-  return segments.flatMap(([start, end]): [number, number, number][] => [
-    [start[0], start[2] + CONTOUR_LIFT, -start[1]],
-    [end[0], end[2] + CONTOUR_LIFT, -end[1]],
-  ])
+/**
+ * Contour segments as scene-space point pairs for a wide `<Line segments>`, draped on the drawn
+ * terrain: the lines are traced on a smoother surface than the mesh's flat triangles, so each
+ * point takes the mesh height under it and never sinks into the ground or floats above it.
+ */
+export function contourLinePoints(segments: readonly ContourSegment[], terrain: TerrainData): [number, number, number][] {
+  const lift = ([east, north]: Vec3): [number, number, number] => [east, sampleTerrainHeight(terrain, east, north) + CONTOUR_LIFT, -north]
+  return segments.flatMap(([start, end]): [number, number, number][] => [lift(start), lift(end)])
 }
 
 /** Road ribbons sit this far (m) above the sampled ground so they never sink into the terrain. */
