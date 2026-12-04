@@ -8,7 +8,7 @@ import { nlodAttribution } from '../sites/provenance'
 import { ringCentroid } from '../../lib/polygon'
 import { sampleTerrainHeight } from '../sites/geometry'
 import { parseSiteManifest, type CameraPreset, type SiteSource, type Vec3Tuple } from '../sites/manifest'
-import { parseBuildings, parseLandCover, parseRoads, parseStudyArea, parseTerrain, parseTrees, type SitePackage } from '../sites/package'
+import { parseBuildings, parseLandCover, parseRoads, parseStudyArea, parseTerrain, parseTrees, type LandCoverArea, type SitePackage } from '../sites/package'
 import { dropTreesOnWater } from '../sites/treePlacement'
 import { extractBuildings } from './buildings'
 import { extractLandCover, extractRoads, extractTileWater } from './context'
@@ -113,9 +113,15 @@ export async function importSite(input: ImportFrame, deps: { tiles: TileSource; 
       const data = await abortable(()=>deps.osm!.fetchArea(frameBounds(frame).lonLat,signal),signal)
       checkAbort(signal)
       const areas = waterAreas(parseOsmWater(data),frame)
-      if (!areas.length) {
-        if (!tileWater.length) return {areas,source:deps.osm,data,failure:null}
-        throw new Error('OpenStreetMap maps no water where the map tiles do')
+      // The OSM answer holds only the member ways that touch the frame, so a lake or riverbank
+      // reaching past it cannot be closed, and the sea (natural=coastline) is not an area at all.
+      // When the mapped areas cover much less than the tiles' water, the tiles are the better
+      // answer; the OSM data is still kept for the mapped trees.
+      const covered = (rings: readonly LandCoverArea[]) => rings.reduce((sum,{ring})=>sum+Math.abs(ringArea(ring)),0)
+      if (tileWater.length && covered(areas) < 0.5*covered(tileWater)) {
+        const failure = areas.length ? 'OpenStreetMap maps less than half the water the map tiles do' : 'OpenStreetMap maps no water where the map tiles do'
+        warnings.push({code:'water-coarse',message:`OpenStreetMap geometry was incomplete (${failure}); the generalised map-tile outline is used instead, so the water's shape is approximate.`})
+        return {areas:tileWater,source:null,data,failure}
       }
       return {areas,source:deps.osm,data,failure:null}
     } catch (error) {

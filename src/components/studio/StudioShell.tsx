@@ -92,6 +92,13 @@ function volumeGround(volume: { tiers: readonly { footprint: { vertices: readonl
   return sampleTerrainHeight(terrain, east, north)
 }
 
+/** `value`, except that while `hold` is true it keeps returning the last value seen with `hold` false. */
+function useHeld<T>(value: T, hold: boolean): T {
+  const [held, setHeld] = useState(value)
+  if (!hold && held !== value) setHeld(value)
+  return hold ? held : value
+}
+
 export function StudioShell({
   site,
   sitePackage,
@@ -250,9 +257,14 @@ export function StudioShell({
   }, [analysisDocument, sitePackage])
   const facadeSampleList = useMemo(() => facadeSamples(facadeMasses), [facadeMasses])
   const vscActive = activeCard === 'sun' && sunAnalysis === 'vsc'
+  // VSC runs on the main thread (~70–100 ms per mass on a dense site), so a drag holds the last
+  // committed result instead of recomputing it on every pointer move; it updates on release.
+  const dragging = editor.interaction.kind === 'dragging'
+  const vscSamples = useHeld(facadeSampleList, dragging)
+  const vscBuildings = useHeld(analysisBuildings, dragging)
   const vscValues = useMemo(
-    () => (vscActive ? computeVsc(facadeSampleList, analysisBuildings) : []),
-    [vscActive, facadeSampleList, analysisBuildings],
+    () => (vscActive ? computeVsc(vscSamples, vscBuildings) : []),
+    [vscActive, vscSamples, vscBuildings],
   )
   const facadeOverlay = useMemo(() => {
     if (vscActive && vscValues.length > 0) {
@@ -304,6 +316,8 @@ export function StudioShell({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' || event.key === 'Enter') { event.preventDefault(); setPlacingCircle(false); return }
       const step = NUDGE[event.key]
+      // Arrows in a focused field (the radius or time slider, a number box) belong to that field.
+      if (event.target instanceof Element && event.target.closest('input, select, textarea')) return
       if (!step || !windCentre) return
       event.preventDefault()
       setWind((w) => ({ ...w, centre: [(w.centre ?? windCentre)[0] + step[0], (w.centre ?? windCentre)[1] + step[1]] }))
@@ -370,6 +384,7 @@ export function StudioShell({
   // as a block. Runs in a worker while the Water card is open.
   const runoffFootprints = useMemo(() => analysisBuildings.map((building) => building.footprint), [analysisBuildings])
   const { runoff, computing: runoffComputing } = useRunoff(raster, runoffFootprints, waterActive)
+  const terrainFailed = terrainState === 'error'
   const runoffFigures = useMemo(() => (runoff ? runoffSummary(runoff) : null), [runoff])
   // One pick mode at a time: placing the analysis circle ends a section that is waiting for points.
   useEffect(() => { if (placingCircle) setSectionPicking(false) }, [placingCircle])
@@ -552,10 +567,10 @@ export function StudioShell({
       id: 'water',
       label: 'Water',
       icon: 'water',
-      stat: waterStat(runoffFigures, !!terrain1mPath, waterActive, runoffComputing),
+      stat: waterStat(runoffFigures, !!terrain1mPath, waterActive, runoffComputing, terrainFailed),
       note: RUNOFF_NOTE,
       body: sitePackage
-        ? <WaterPanel available={!!terrain1mPath} computing={runoffComputing || (waterActive && !runoff)} summary={runoffFigures} hazards={sitePackage.hazards} area={studyArea ?? []} />
+        ? <WaterPanel available={!!terrain1mPath} failed={terrainFailed} computing={!terrainFailed && (runoffComputing || (waterActive && !runoff))} summary={runoffFigures} hazards={sitePackage.hazards} area={studyArea ?? []} />
         : <p className="text-body-sm text-ink-secondary">The site package is loading.</p>,
     },
     {
@@ -632,7 +647,7 @@ export function StudioShell({
                 roofSolar={roofSolarActive ? roofSolarValues : null}
                 facade={vscActive ? facadeOverlay : null}
                 sunHours={climateMode === 'sun-hours' && windCircle ? { circle: windCircle, result: circleSun.result, buildings: circleSun.buildings, computing: circleSun.computing } : null}
-                demoOrbitDeg={windDemo.orbitDeg}
+                demoOrbit={windDemo.playing ? windDemo.orbit : null}
                 onStopDemo={windDemo.stop}
                 windStreamlines={streamlines}
                 windSettings={wind}
@@ -646,7 +661,7 @@ export function StudioShell({
                 onWindHeightChange={(heightM) => (windDemo.playing ? windDemo.stopWith({ heightM }) : setWind((w) => ({ ...w, heightM })))}
                 onPickPoint={placingCircle ? (point) => { setWind((w) => ({ ...w, centre: point })); setPlacingCircle(false) } : sectionPicking ? pickSectionPoint : undefined}
                 slope={raster && slopeDegrees ? { raster, degrees: slopeDegrees } : null}
-                runoff={waterActive && terrain1mPath ? { result: runoff, caption: runoffComputing || !runoff ? 'Tracing where the water runs…' : RUNOFF_NOTE } : null}
+                runoff={waterActive && terrain1mPath ? { result: runoff, caption: terrainFailed ? 'The 1 m terrain could not be loaded' : runoffComputing || !runoff ? 'Tracing where the water runs…' : RUNOFF_NOTE } : null}
                 section={sectionPoints}
                 exportRequest={exportRequest}
                 exportCredits={exportCredits}

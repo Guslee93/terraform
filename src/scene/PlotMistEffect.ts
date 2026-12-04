@@ -114,7 +114,12 @@ const MIST_DRIFT_M_PER_S = 3.45
  * tier changes, and a fresh effect would otherwise send the clouds back to where they started.
  */
 let driftM = 0
-const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// One live MediaQueryList, read every frame; creating a new one per frame was needless garbage.
+let motionQuery: MediaQueryList | null | undefined
+const reducedMotion = () => {
+  if (motionQuery === undefined) motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
+  return motionQuery?.matches ?? false
+}
 
 export class PlotMistEffect extends Effect {
   private readonly camera: Camera

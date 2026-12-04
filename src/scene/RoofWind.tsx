@@ -9,9 +9,11 @@ import { ringCentroid } from '../lib/polygon'
 import { roofBase, roofLift, roofTriangles } from './roofGeometry'
 import { WindSurface, type WindCircle } from './WindHeatmap'
 
-export function roofSlice(slices: readonly FlowSlice[], height: number): FlowSlice | undefined {
+/** The slice covering a roof. While a stack is still filling, the top solved slice may lie below the
+ * roof (its obstacles stop the flow there), so it only stands in once the stack is complete. */
+export function roofSlice(slices: readonly FlowSlice[], height: number, complete = true): FlowSlice | undefined {
   const sorted = [...slices].sort((a, b) => a.z - b.z)
-  return sorted.find((slice) => slice.z >= height) ?? sorted.at(-1)
+  return sorted.find((slice) => slice.z >= height) ?? (complete ? sorted.at(-1) : undefined)
 }
 
 /** Clip a footprint triangle to one lattice square, retaining exact concave roof boundaries. */
@@ -40,9 +42,9 @@ export function roofGeometry(buildings: readonly FootprintBuilding[], flow: Flow
   for (const building of buildings) {
     const centre = ringCentroid(building.footprint)
     if (Math.hypot(centre[0] - circle.centre[0], centre[1] - circle.centre[1]) > circle.radius) continue
-    const slice = roofSlice(flow.slices ?? [], building.height)
+    const slice = roofSlice(flow.slices ?? [], building.height, flow.slicesComplete)
     if (!slice) continue
-    const beforeSlice = compatible ? roofSlice(baseline.flow.slices ?? [], building.height) : undefined
+    const beforeSlice = compatible ? roofSlice(baseline.flow.slices ?? [], building.height, baseline.flow.slicesComplete) : undefined
     const ground = roofBase(building, heightAt) + 0.3
     const lift = roofLift(building)
     const minX = Math.min(...building.footprint.map((p) => p[0])), minY = Math.min(...building.footprint.map((p) => p[1]))

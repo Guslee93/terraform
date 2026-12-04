@@ -166,7 +166,7 @@ describe('wind demo playback', () => {
         <ClimatePanel mode="wind" onModeChange={() => {}} wind={wind} onWindChange={setWind} view={null}
           streamlines={streamlines} demoPlaying={demo.playing} onToggleDemo={demo.toggle} />
         <button onPointerDown={demo.stop}>Canvas stand-in</button>
-        <output aria-label="Demo orbit">{demo.orbitDeg ?? 'stopped'}</output>
+        <output aria-label="Demo orbit">{demo.playing ? demo.orbit.current : 'stopped'}</output>
         <button onClick={() => restored(wind, streamlines)}>Read settings</button>
       </>
     }

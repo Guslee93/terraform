@@ -209,7 +209,7 @@ export function createFlowRunner(
         } while (!upperSettled && now() - start < budgetMs)
         if (upperSettled) {
           const solid = rasterize(frame, sliceObstacles(buildings, z))
-          const velocity = upsampleVelocity(coarseFrame!, velocityField(upper), frame, solid)
+          const velocity = upsampleVelocity(coarseFrame!, velocityField(upper), frame, solid, upper.solid)
           const factor = profileFactor(z) / profileFactor(2)
           for (let i = 0; i < velocity.length; i++) velocity[i] = velocity[i]! * factor
           stack.push({ z, velocity, solid })
@@ -220,6 +220,10 @@ export function createFlowRunner(
             storeStack()
             pending = false
           }
+        } else {
+          // An unfinished upper slice changes nothing a caller can see: copying the whole stack
+          // every tick only to discard it built ~140 MB of garbage per solve.
+          return null
         }
       }
       return result()

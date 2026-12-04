@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, PointsMaterial, SRGBColorSpace } from 'three'
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, PointsMaterial, SRGBColorSpace, type Points } from 'three'
 import { sampleTerrainHeight } from '../features/sites/geometry'
 import { dropTreesOnWater } from '../features/sites/treePlacement'
 import { pointsOutsideRings } from '../lib/cullPoints'
@@ -115,26 +115,23 @@ export function PointVegetation({
   }, [sprite, dpr, uniforms])
   useEffect(() => () => material.dispose(), [material])
 
-  const bandRef = useRef<0 | 1 | 2>(0)
-  const geometry = useMemo(() => {
+  // One geometry per LOD band, built once: swapping geometries never re-uploads the buffers.
+  const geometries = useMemo(() => [lods.full, lods.mid, lods.far].map((lod) => {
     const buffer = new BufferGeometry()
-    buffer.setAttribute('position', new Float32BufferAttribute(lods.full.positions, 3))
-    buffer.setAttribute('color', new Float32BufferAttribute(lods.full.colors, 3))
-    // A new geometry starts at full density; reset so the next frame re-picks the band.
-    bandRef.current = 0
+    buffer.setAttribute('position', new Float32BufferAttribute(lod.positions, 3))
+    buffer.setAttribute('color', new Float32BufferAttribute(lod.colors, 3))
     return buffer
-  }, [lods])
-  useEffect(() => () => geometry.dispose(), [geometry])
+  }), [lods])
+  useEffect(() => () => geometries.forEach((buffer) => buffer.dispose()), [geometries])
+  const pointsRef = useRef<Points>(null)
 
   useFrame(({ camera }) => {
-    const band = lodBand(Math.hypot(camera.position.x, camera.position.z))
-    if (band === bandRef.current) return
-    bandRef.current = band
-    const lod = band === 2 ? lods.far : band === 1 ? lods.mid : lods.full
-    geometry.setAttribute('position', new Float32BufferAttribute(lod.positions, 3))
-    geometry.setAttribute('color', new Float32BufferAttribute(lod.colors, 3))
+    const points = pointsRef.current
+    if (!points) return
+    const geometry = geometries[lodBand(Math.hypot(camera.position.x, camera.position.z))]!
+    if (points.geometry !== geometry) points.geometry = geometry
   })
 
   if (lods.full.positions.length === 0) return null
-  return <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} />
+  return <points ref={pointsRef} geometry={geometries[0]} material={material} raycast={() => null} frustumCulled={false} />
 }

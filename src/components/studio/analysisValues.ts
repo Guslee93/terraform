@@ -66,7 +66,8 @@ export function vscStat(values: readonly VscValue[]): AnalysisStat {
 
 /** Median clear-sky annual irradiation across roofs; an upper bound, not a yield estimate. */
 export function roofSolarStat(values: readonly RoofSolarValue[] | null): AnalysisStat {
-  if (!values || values.length === 0) return empty('Computing roof solar…')
+  if (!values) return empty('Computing roof solar…')
+  // An empty result is finished: a frame with no buildings has no roofs to assess.
   const median = medianRoofSolar(values)
   if (median === null) return empty('No roofs to assess')
   return {
@@ -114,8 +115,9 @@ export function windStat(view: ClimateView | null, from: number, refSpeed: numbe
  * terrain and courtyards closed in by buildings. The one figure the runoff screening shows, a
  * property of the ground's and the buildings' shape. Never a depth or a volume of water.
  */
-export function waterStat(summary: RunoffSummary | null, available: boolean, active: boolean, computing: boolean): AnalysisStat {
+export function waterStat(summary: RunoffSummary | null, available: boolean, active: boolean, computing: boolean, failed = false): AnalysisStat {
   if (!available) return empty('Needs the 1 m terrain')
+  if (failed) return empty('The 1 m terrain could not be loaded')
   if (!active) return empty('Select to trace the runoff')
   if (!summary || computing) return empty('Tracing where the water runs…')
   return { value: formatNumber(summary.depressionShare * 100), unit: '%', secondary: [['', 'of the open ground lies in depressions or enclosed courtyards · '], ['screening', '']] }

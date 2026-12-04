@@ -102,6 +102,17 @@ it('falls back to the tile outline and says why when the OpenStreetMap geometry 
   expect(result.sitePackage.manifest.simplified.some(line=>/generalised map-tile geometry/.test(line))).toBe(true)
   expect(result.sitePackage.manifest.sources.map(s=>s.title)).not.toContain('OpenStreetMap API')
 })
+it('keeps the tile water when OpenStreetMap maps only a sliver of it (sea, or a lake past the frame)', async () => {
+  vi.stubGlobal('fetch',vi.fn(()=>{throw new Error('Tests must not use the network')}))
+  const {latitude:lat,longitude:lon}=grunerlokka
+  const node=(id:string,dLon:number,dLat:number)=>({id,lon:lon+dLon,lat:lat+dLat,tags:{}})
+  // One ~3 m fountain against the tiles' 58 m² of water: before, any OSM water at all disabled the tile fallback.
+  const fountain:OsmAreaSource={...osmSource(),fetchArea:async()=>({nodes:[node('1',0,0),node('2',0.00006,0),node('3',0.00006,0.00003),node('4',0,0.00003)],ways:[{id:'f',refs:['1','2','3','4','1'],tags:{natural:'water'}}],relations:[]})}
+  const result=await importSite(grunerlokka,{tiles:fixtureTiles,terrain:[fixtureTerrain(grunerlokkaTerrain)],osm:fountain})
+  expect(result.warnings.find(w=>w.code==='water-coarse')?.message).toMatch(/less than half the water the map tiles do/)
+  expect(result.sitePackage.landcover.some(area=>area.id==='way/f')).toBe(false)
+  expect(result.sitePackage.landcover.some(area=>area.id.startsWith('waterway-')||area.id.startsWith('water-'))).toBe(true)
+})
 it('measures roofs from a surface model on matching terrain and says so (ADR-0022)', async () => {
   vi.stubGlobal('fetch',vi.fn(()=>{throw new Error('Tests must not use the network')}))
   const events: string[]=[]

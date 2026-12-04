@@ -255,6 +255,18 @@ it('upsamples uniform fields and preserves coarse centres and fine solids', () =
   expect(interpolated[2 * (9 + 2)]).toBeCloseTo(2 / 3)
 })
 
+it('leaves coarse solid cells out of the interpolation instead of reading them as calm', () => {
+  const coarse: FlowFrame = { nx: 2, ny: 1, dx: 2, centre: [0, 0], flow: [1, 0] }
+  const fine = { ...coarse, nx: 4, ny: 2, dx: 1 }
+  // Left coarse cell is a building (velocity 0), right one is open air at 1 m/s east.
+  const velocity = Float32Array.from([0, 0, 1, 0])
+  const coarseSolid = Uint8Array.from([1, 0])
+  const fineSolid = new Uint8Array(8)
+  // Fine cell x = 1 sits between the two coarse centres: plain bilinear halves the speed.
+  expect(lbm.upsampleVelocity(coarse, velocity, fine, fineSolid)[2]).toBeCloseTo(0.25)
+  expect(lbm.upsampleVelocity(coarse, velocity, fine, fineSolid, coarseSolid)[2]).toBeCloseTo(1)
+})
+
 it('warm starts common fluid distributions and retains equilibrium in newly exposed cells', () => {
   const oldMask = new Uint8Array(64)
   oldMask[27] = 1

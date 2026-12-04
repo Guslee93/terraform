@@ -22,7 +22,10 @@ function ScrollToTop() {
 
   useEffect(() => {
     // A link such as /about#data goes to its section; everything else starts at the top.
-    const target = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
+    // A stray `%` in the hash makes decodeURIComponent throw; that must not take the app down.
+    let id = hash.slice(1)
+    try { id = decodeURIComponent(id) } catch { /* keep the raw hash */ }
+    const target = id ? document.getElementById(id) : null
     if (target?.scrollIntoView) target.scrollIntoView()
     else window.scrollTo(0, 0)
   }, [pathname, hash])

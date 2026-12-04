@@ -1,5 +1,5 @@
 import { Line } from '@react-three/drei'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Color } from 'three'
 import type { FlowResult } from '../features/analysis/flowRunner'
 import type { FootprintBuilding } from '../features/analysis/grid'
@@ -24,7 +24,18 @@ export function WindStreamlines({ flow, circle, heightAt, heightM = null, opacit
   buildings?: readonly FootprintBuilding[]
 }) {
   const { centre, radius } = circle
+  // 3D lines need the whole stack: a partial one samples a slice below the line, whose obstacles
+  // end lines that pass well above the roofs. At 2 m the ground field itself is drawn, since only
+  // it carries the downwash rule (the 2 m slice is the field as solved).
+  const threeD = heightM === null && !!flow.slices && flow.slices.length >= 2
+  const slice = threeD || heightM === null || heightM <= 2 ? undefined : flow.slices?.find((s) => s.z === heightM)
+  // Each new slice the worker posts is a new `flow`; the lines only change when the field they
+  // trace does, so the trace (~50 ms on the main thread) is keyed on that, not on every post.
+  const key = `${flow.id}|${flow.settled}|${threeD ? flow.slicesComplete : slice?.z ?? 'ground'}`
+  const [traced, setTraced] = useState({ key, flow, slice })
+  if (traced.key !== key) setTraced({ key, flow, slice })
   const segments = useMemo(() => {
+    const { flow, slice } = traced
     const points: ThreeVec3[] = []
     const colours: [number, number, number][] = []
     const push = (x: number, y: number, z: number, ratio: number) => {
@@ -32,8 +43,8 @@ export function WindStreamlines({ flow, circle, heightAt, heightM = null, opacit
       const c = colourFor(ratio)
       colours.push([c.r, c.g, c.b])
     }
-    if (heightM === null && flow.slices && flow.slices.length >= 2) {
-      for (const line of traceStreamlines3D(flow.frame, flow.slices, buildings, radius)) {
+    if (threeD) {
+      if (flow.slicesComplete && flow.slices) for (const line of traceStreamlines3D(flow.frame, flow.slices, buildings, radius)) {
         // Draw every other traced point (4 m segments): half the line segments, still smooth.
         for (let i = 2; i < line.points.length; i += 2) for (const j of [i - 2, i]) {
           const [x, y, z] = line.points[j]!
@@ -41,7 +52,6 @@ export function WindStreamlines({ flow, circle, heightAt, heightM = null, opacit
         }
       }
     } else {
-      const slice = heightM === null ? null : flow.slices?.find((s) => s.z === heightM)
       const field = slice ? { ...flow, velocity: slice.velocity, solid: slice.solid } : flow
       const lift = slice ? slice.z : 1.5
       for (const line of traceStreamlines(field, { centre, radius })) {
@@ -52,7 +62,7 @@ export function WindStreamlines({ flow, circle, heightAt, heightM = null, opacit
       }
     }
     return { points, colours }
-  }, [flow, centre, radius, heightAt, heightM, buildings])
+  }, [traced, threeD, centre, radius, heightAt, buildings])
 
   if (segments.points.length < 2) return null
   return (

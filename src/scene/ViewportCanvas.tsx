@@ -14,7 +14,7 @@ import { contourSegments } from '../features/sites/contours'
 import { sampleTerrainHeight, terrainHeightRange } from '../features/sites/geometry'
 import { enuToThreeXyz, type Vec2 } from '../lib/coordinates'
 import { EMPTY_SELECTION } from '../features/massing/types'
-import { cameraLocked, displayedDocument, type EditorEvent, type EditorState } from '../features/editor/interaction'
+import { cameraLocked, type EditorEvent, type EditorState } from '../features/editor/interaction'
 import { CameraRig, type OrbitControlsHandle } from './CameraRig'
 import { HudProbe } from './HudProbe'
 import { fitShadowFrustum, lightRig, sunPosition } from './lighting'
@@ -114,7 +114,8 @@ type ViewportProps = {
   windStreamlines?: boolean
   /** Worst-case view (ADR-0015): arrows instead of the single-direction flow layers. */
   windWorst?: { readonly cells: Float32Array; readonly worstFrom: readonly number[] } | null
-  demoOrbitDeg?: number | null
+  /** The wind demo's orbit angle in degrees, read every frame; null when the demo is not playing. */
+  demoOrbit?: RefObject<number> | null
   onStopDemo?: () => void
   /** Wind analysis circle (ring + particle bounds); null when wind is off. */
   windCircle?: { readonly centre: Vec2; readonly radius: number } | null
@@ -589,10 +590,12 @@ function FrameBudgetWatch({ onSlow }: { onSlow: () => void }) {
   return null
 }
 
-function WindDemoCamera({ orbitDeg, controlsRef }: { orbitDeg: number | null; controlsRef: RefObject<OrbitControlsHandle | null> }) {
+const UP = new Vector3(0, 1, 0)
+
+function WindDemoCamera({ orbit, controlsRef }: { orbit: RefObject<number> | null; controlsRef: RefObject<OrbitControlsHandle | null> }) {
   const { camera } = useThree()
   const saved = useRef<{ position: Vector3; target: Vector3 } | null>(null)
-  const playing = orbitDeg !== null
+  const playing = orbit !== null
   useLayoutEffect(() => {
     const controls = controlsRef.current
     if (!playing || !controls) return
@@ -608,9 +611,9 @@ function WindDemoCamera({ orbitDeg, controlsRef }: { orbitDeg: number | null; co
   useFrame(() => {
     const controls = controlsRef.current
     const previous = saved.current
-    if (orbitDeg === null || !previous || !controls) return
+    if (orbit === null || !previous || !controls) return
     camera.position.copy(previous.position).sub(previous.target)
-      .applyAxisAngle(new Vector3(0, 1, 0), orbitDeg * Math.PI / 180).add(previous.target)
+      .applyAxisAngle(UP, orbit.current * Math.PI / 180).add(previous.target)
     controls.target.copy(previous.target)
     controls.update()
   })
@@ -639,7 +642,7 @@ export function ViewportCanvas({
   windSettings = DEFAULT_WIND,
   windBuildings = [],
   windBaseline = null,
-  demoOrbitDeg = null,
+  demoOrbit = null,
   onStopDemo,
   windCircle = null,
   windHeights = [],
@@ -712,10 +715,10 @@ export function ViewportCanvas({
   const windShown = useMemo(() => ({ ...windSettings, display: displayAt(windSettings) }), [windSettings])
   const windField = useMemo(() => windFlow ? flowAtHeight(windFlow, windSettings.heightM) : null, [windFlow, windSettings.heightM])
   const drawing = editable && editor.tool === 'draw'
-  const treeExclude = useMemo(
-    () => visibleTierFootprints(displayedDocument(editor)),
-    [editor],
-  )
+  // Committed edits only: `editor` changes identity on every pointer move, and each rebuild of the
+  // point-cloud trees costs ~20 ms and a multi-MB upload. Trees re-cull once a gesture is released.
+  const committedDocument = editor.history.document
+  const treeExclude = useMemo(() => visibleTierFootprints(committedDocument), [committedDocument])
 
   const onGroundClick = (point: Vec2, elevation: number) => {
     if (onPickPoint) return onPickPoint(point)
@@ -857,7 +860,7 @@ export function ViewportCanvas({
               controlsRef={controlsRef}
             />
             {onExport && <PassExporter request={exportRequest} controls={controlsRef} onDone={onExport} credits={exportCredits} />}
-            <WindDemoCamera orbitDeg={demoOrbitDeg} controlsRef={controlsRef} />
+            <WindDemoCamera orbit={demoOrbit} controlsRef={controlsRef} />
             <HudProbe controlsRef={controlsRef} />
             {/* Wait for renderer detection so Auto never starts AO on software GL. */}
             {rendererName !== null && <ScenePolish profile={profile} software={isSoftwareRenderer(rendererName)} busy={cameraLocked(editor)} mist={mist} />}
@@ -867,7 +870,7 @@ export function ViewportCanvas({
               ref={controlsRef}
               makeDefault
               enabled={!cameraLocked(editor)}
-              enableDamping={demoOrbitDeg === null}
+              enableDamping={demoOrbit === null}
               dampingFactor={0.075}
               minDistance={20}
               maxDistance={1100 * viewScale}

@@ -153,7 +153,10 @@ export function WindParticles({ flow, circle, heightAt, lift = 0, wind }: {
     // Half the ribbon width across the wind: ENU (−vy, vx), scene x = east, z = −north.
     const speed = Math.hypot(vx, vy) || 1
     const ax = (-vy / speed) * state.halfWidth, ay = (vx / speed) * state.halfWidth
-    state.head.set([x + ax, up, -(y + ay), x - ax, up, -(y - ay)], 6 * i)
+    // Six writes, not `set([...])`: that allocated an array per particle per frame.
+    const h = state.head, o = 6 * i
+    h[o] = x + ax; h[o + 1] = up; h[o + 2] = -(y + ay)
+    h[o + 3] = x - ax; h[o + 4] = up; h[o + 5] = -(y - ay)
     const entry = Math.min(LUT_SIZE - 1, Math.round(ratio / LUT_STEP)) * 3
     state.ink[3 * i] = lut[entry]!
     state.ink[3 * i + 1] = lut[entry + 1]!
@@ -208,8 +211,16 @@ export function WindParticles({ flow, circle, heightAt, lift = 0, wind }: {
       }
       writeSlot(i, TRAIL - 1)
     }
+    // Upload only the drawn trails: the full buffers are ~1.5 MB, sent every frame before.
+    const drawn = state.shown * TRAIL * 6
+    position.clearUpdateRanges()
+    position.addUpdateRange(0, drawn)
     position.needsUpdate = true
-    if (step) colour.needsUpdate = true
+    if (step) {
+      colour.clearUpdateRanges()
+      colour.addUpdateRange(0, drawn)
+      colour.needsUpdate = true
+    }
   }
 
   /** Reduced motion: each trail is traced downwind once and left in place. */
@@ -222,6 +233,8 @@ export function WindParticles({ flow, circle, heightAt, lift = 0, wind }: {
         for (let rest = k; rest < TRAIL; rest += 1) writeSlot(i, rest)
       }
     }
+    position.clearUpdateRanges()
+    colour.clearUpdateRanges()
     position.needsUpdate = true
     colour.needsUpdate = true
   }
@@ -243,13 +256,15 @@ export function WindParticles({ flow, circle, heightAt, lift = 0, wind }: {
     if (delta === 0) return
     for (let at = 1; at < positions.length; at += 3) positions[at] = positions[at]! + delta
     for (let at = 1; at < state.head.length; at += 3) state.head[at] = state.head[at]! + delta
+    position.clearUpdateRanges()
     position.needsUpdate = true
   }, [lift, positions, position, state])
 
   useEffect(() => {
     if (still) trace()
+    // `lut`: a new reference wind or display recolours the still trails too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flow, still])
+  }, [flow, still, lut])
 
   useFrame(({ camera, size }, delta) => {
     if (still) return
