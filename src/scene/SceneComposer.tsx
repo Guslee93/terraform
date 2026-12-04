@@ -45,7 +45,7 @@ export default function SceneComposer({ ao, busy, mist }: {
   const polish = useRef(1)
 
   useEffect(() => {
-    const composer = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: 4 })
+    const composer = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: 4, stencilBuffer: true })
     composer.addPass(new RenderPass(scene, camera))
     const aoPass = ao ? new N8AOPostPass(scene, camera) : null
     if (aoPass) {
