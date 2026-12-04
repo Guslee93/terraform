@@ -374,8 +374,8 @@ function ContextBuildings({ buildings, faded = NO_FADE }: { buildings: SitePacka
  * Neutral light grey, the owner's pick (3 Dec 2026). The lit ribbon renders paler than this value.
  */
 const ROAD_COLOR = '#D3D3D3'
-/** 15% see-through, so the ground image shows under the streets (owner's pick, 4 Dec 2026). */
-const ROAD_OPACITY = 0.85
+/** Half see-through, so the ground image shows under the streets (owner's pick, 4 Dec 2026; was 85 %). */
+const ROAD_OPACITY = 0.5
 
 function Streets({ roads, terrain }: { roads: SitePackage['roads']; terrain: SitePackage['terrain'] }) {
   const geometry = useMemo(
