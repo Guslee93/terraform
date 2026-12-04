@@ -1,0 +1,22 @@
+Copyright (c) 2026 Gustave Kamanzi. All rights reserved.
+
+This repository and the Terraform application it builds, including its source
+code, analysis methods, visual design, documentation and images, are the work
+of Gustave Kamanzi. They are shown publicly as a portfolio piece only.
+
+No licence is granted. You may view this repository on GitHub. You may not
+copy, modify, distribute, host, sublicense or sell any part of it, or use it to
+build another product, without written permission from the copyright holder.
+
+Third-party material keeps its own terms and is not covered by this notice:
+
+- Map data from OpenStreetMap contributors, under the Open Database Licence
+  (ODbL) 1.0: https://www.openstreetmap.org/copyright
+- Terrain and elevation data from Kartverket, under CC BY 4.0:
+  https://www.kartverket.no/api-og-data/vilkar-for-bruk/
+- Satellite imagery and the Mapbox logo, under Mapbox's terms of service.
+- Open-source packages and fonts listed in package.json, under their own
+  licences.
+
+For permission, contact the copyright holder through
+https://github.com/Guslee93.

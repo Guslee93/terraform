@@ -54,6 +54,7 @@ export function SiteFooter() {
           © Kartverket
         </a>{' '}
         (CC BY 4.0) · <Link to="/about#data" className="underline underline-offset-2 hover:text-ink">Data</Link>
+        {' '}· Code and design © 2026 Gustave Kamanzi. All rights reserved.
       </p>
     </footer>
   )

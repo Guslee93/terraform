@@ -89,3 +89,7 @@ TypeScript 6, React 19, Vite 8, Three.js 0.186, React Three Fiber 9, Drei 10, Zu
 Terraform is a portfolio prototype, not a commercial planning product. It does not certify daylight factor, planning compliance, structural performance or legal setbacks. Site constraints are explicitly illustrative. Curated sites are simplified demonstrations, not official parcel data.
 
 No backend, authentication, payments, telemetry or AI generation is part of v1.
+
+## Licence
+
+© 2026 Gustave Kamanzi. All rights reserved. The code is public to read as a portfolio piece, not to reuse: see [`LICENSE`](LICENSE). Map, terrain and imagery data keep their own terms (OpenStreetMap ODbL 1.0, Kartverket CC BY 4.0, Mapbox).

@@ -11,7 +11,6 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
   build: {
     target: 'es2022',
-    sourcemap: true,
     rolldownOptions: {
       output: {
         codeSplitting: {
