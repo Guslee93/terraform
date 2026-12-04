@@ -47,7 +47,7 @@ import { DEFAULT_WIND, displayAt, flowAtHeight, windCaption, windDrawLift, type 
 import { MassLayer, type MassAnnotation } from './MassLayer'
 import { PointVegetation } from './PointVegetation'
 import { visibleTierFootprints } from './massFootprints'
-import { webglRendererName } from './rendererTier'
+import { isSoftwareRenderer, webglRendererName } from './rendererTier'
 import { createFrameBudget, downgrade, RENDER_PROFILES, resolveProfile, type RenderPreference, type RenderProfile } from './renderQuality'
 import { detectWebGL } from './webglSupport'
 import { PassExporter } from './PassExporter'
@@ -557,19 +557,24 @@ const SceneComposer = lazy(() => import('./SceneComposer'))
 const AO_MIN_WIDTH_PX = 640
 
 /**
- * The mist around the plot (ADR-0048) at every width, and ambient occlusion on wide canvases at
- * the resolved profile's resolution. Both are off on Low, where the camera-distance fog alone
- * softens the far context.
+ * The mist around the plot (ADR-0048) on every tier and at every width, and ambient occlusion on
+ * wide canvases at the resolved profile's resolution (none on Low). The mist stays when Auto drops
+ * to Low on slow frames: it hides the edge of the terrain block, and switching it off a few
+ * seconds in looked like a fault. Only a software renderer (no GPU) skips the composer, where the
+ * camera-distance fog alone softens the far context.
  */
-function ScenePolish({ profile, busy, mist }: { profile: RenderProfile; busy: boolean; mist: MistFrame }) {
+function ScenePolish({ profile, software, busy, mist }: { profile: RenderProfile; software: boolean; busy: boolean; mist: MistFrame }) {
   const wide = useThree((state) => state.size.width >= AO_MIN_WIDTH_PX)
-  if (profile === 'low') return null
+  // One object per mist frame: a new one each render rebuilt the whole composer (and recompiled
+  // its shaders) on every re-render of the viewport, such as a layer toggle.
+  const mistSetup = useMemo(() => ({ frame: mist, color: VIEWPORT_BACKGROUND }), [mist])
+  if (software) return null
   const ao = wide ? RENDER_PROFILES[profile].ambientOcclusion : false
   // If the composer cannot start, drop the polish and keep R3F's own render loop.
   return (
     <SceneErrorBoundary fallback={null}>
       <Suspense fallback={null}>
-        <SceneComposer ao={ao} busy={busy} mist={{ frame: mist, color: VIEWPORT_BACKGROUND }} />
+        <SceneComposer ao={ao} busy={busy} mist={mistSetup} />
       </Suspense>
     </SceneErrorBoundary>
   )
@@ -855,7 +860,7 @@ export function ViewportCanvas({
             <WindDemoCamera orbitDeg={demoOrbitDeg} controlsRef={controlsRef} />
             <HudProbe controlsRef={controlsRef} />
             {/* Wait for renderer detection so Auto never starts AO on software GL. */}
-            {rendererName !== null && <ScenePolish profile={profile} busy={cameraLocked(editor)} mist={mist} />}
+            {rendererName !== null && <ScenePolish profile={profile} software={isSoftwareRenderer(rendererName)} busy={cameraLocked(editor)} mist={mist} />}
             {rendererName !== null && renderPreference === 'auto' && profile !== 'low' && <FrameBudgetWatch key={profile} onSlow={onSlow} />}
 
             <OrbitControls

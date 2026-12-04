@@ -109,6 +109,11 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 
 /** Metres per second the mist drifts south: slow enough to notice only by watching. */
 const MIST_DRIFT_M_PER_S = 3.45
+/**
+ * How far the mist has drifted, kept outside the effect: the composer is rebuilt when the render
+ * tier changes, and a fresh effect would otherwise send the clouds back to where they started.
+ */
+let driftM = 0
 const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export class PlotMistEffect extends Effect {
@@ -128,7 +133,7 @@ export class PlotMistEffect extends Effect {
         ['mistWidth', new Uniform(frame.width)],
         ['mistBase', new Uniform(frame.base)],
         ['mistColor', new Uniform(new Color(color))],
-        ['mistDrift', new Uniform(0)],
+        ['mistDrift', new Uniform(driftM)],
       ]),
     })
     this.camera = camera
@@ -138,8 +143,9 @@ export class PlotMistEffect extends Effect {
 
   override update(_renderer: WebGLRenderer, _input: WebGLRenderTarget, deltaTime?: number) {
     // Scene +z is south. Capped step so a backgrounded tab does not jump the mist on return.
+    if (!reducedMotion()) driftM += MIST_DRIFT_M_PER_S * Math.min(deltaTime ?? 0, 0.1)
     const drift = this.uniforms.get('mistDrift')
-    if (drift && !reducedMotion()) drift.value = (drift.value as number) + MIST_DRIFT_M_PER_S * Math.min(deltaTime ?? 0, 0.1)
+    if (drift) drift.value = driftM
     // The render pass has just drawn this frame, so the camera's matrices are current.
     this.projectionInverse.copy(this.camera.projectionMatrixInverse)
     this.cameraWorld.copy(this.camera.matrixWorld)
