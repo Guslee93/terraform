@@ -108,7 +108,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 `
 
 /** Metres per second the mist drifts south: slow enough to notice only by watching. */
-const MIST_DRIFT_M_PER_S = 2.5
+const MIST_DRIFT_M_PER_S = 2.875
 const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export class PlotMistEffect extends Effect {
