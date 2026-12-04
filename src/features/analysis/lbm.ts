@@ -256,9 +256,14 @@ export function warmStartLbm(target: Lbm, previous: Lbm): void {
   }
 }
 
-/** Cell-centred bilinear interpolation across the same physical domain, clamped at edges. */
-export function upsampleVelocity(coarse: FlowFrame, velocity: Float32Array, fine: FlowFrame, solid: Uint8Array): Float32Array {
+/**
+ * Cell-centred bilinear interpolation across the same physical domain, clamped at edges. Coarse
+ * solid cells (`coarseSolid`) carry no air: they are left out and the remaining weights
+ * renormalised, so a façade does not read as false calm and a corner keeps its speed-up.
+ */
+export function upsampleVelocity(coarse: FlowFrame, velocity: Float32Array, fine: FlowFrame, solid: Uint8Array, coarseSolid?: Uint8Array): Float32Array {
   const out = new Float32Array(2 * fine.nx * fine.ny)
+  const taps = [0, 0, 0, 0], weights = [0, 0, 0, 0]
   for (let y = 0; y < fine.ny; y++) for (let x = 0; x < fine.nx; x++) {
     const i = y * fine.nx + x
     if (solid[i]) continue
@@ -267,13 +272,21 @@ export function upsampleVelocity(coarse: FlowFrame, velocity: Float32Array, fine
     const x0 = Math.floor(gx), y0 = Math.floor(gy)
     const x1 = Math.min(x0 + 1, coarse.nx - 1), y1 = Math.min(y0 + 1, coarse.ny - 1)
     const tx = gx - x0, ty = gy - y0
-    for (let c = 0; c < 2; c++) {
-      const a = velocity[2 * (y0 * coarse.nx + x0) + c]!
-      const b = velocity[2 * (y0 * coarse.nx + x1) + c]!
-      const d = velocity[2 * (y1 * coarse.nx + x0) + c]!
-      const e = velocity[2 * (y1 * coarse.nx + x1) + c]!
-      out[2 * i + c] = (a * (1 - tx) + b * tx) * (1 - ty) + (d * (1 - tx) + e * tx) * ty
+    taps[0] = y0 * coarse.nx + x0; weights[0] = (1 - tx) * (1 - ty)
+    taps[1] = y0 * coarse.nx + x1; weights[1] = tx * (1 - ty)
+    taps[2] = y1 * coarse.nx + x0; weights[2] = (1 - tx) * ty
+    taps[3] = y1 * coarse.nx + x1; weights[3] = tx * ty
+    let total = 0, u = 0, v = 0
+    for (let t = 0; t < 4; t++) {
+      if (coarseSolid?.[taps[t]!]) continue
+      const w = weights[t]!
+      total += w
+      u += w * velocity[2 * taps[t]!]!
+      v += w * velocity[2 * taps[t]! + 1]!
     }
+    if (total < 1e-6) continue
+    out[2 * i] = u / total
+    out[2 * i + 1] = v / total
   }
   return out
 }

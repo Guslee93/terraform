@@ -19,8 +19,7 @@ function loop() {
     pending = null
   }
   const result = runner.tick(60)
-  if (!result) return
-  if (shouldPostFlow(lastPosted, result)) {
+  if (result && shouldPostFlow(lastPosted, result)) {
     lastPosted = { id: result.id, settled: result.settled, slices: result.slices, slicesComplete: result.slicesComplete }
     const transfers = [result.velocity.buffer, result.solid.buffer]
     for (const slice of result.slices ?? []) transfers.push(slice.velocity.buffer, slice.solid.buffer)

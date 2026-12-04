@@ -11,9 +11,11 @@ const WATER_KINDS: readonly HazardKind[] = ['flood-zones', 'flood-susceptibility
  * the authorities have mapped. Two different kinds of statement, kept apart: a screening from the
  * shape of the ground, and published maps. Neither is a flood depth or a verdict.
  */
-export function WaterPanel({ available, computing, summary, hazards, area }: {
+export function WaterPanel({ available, failed = false, computing, summary, hazards, area }: {
   /** The package ships the 1 m terrain the screening needs. */
   available: boolean
+  /** The 1 m terrain could not be loaded, so there is nothing to trace. */
+  failed?: boolean
   computing: boolean
   summary: RunoffSummary | null
   hazards: Hazards | null
@@ -26,7 +28,8 @@ export function WaterPanel({ available, computing, summary, hazards, area }: {
         <p className="text-body-sm text-ink-secondary">The runoff screening needs the 1 m terrain, which this site does not have yet. It is available on the curated sites.</p>
       ) : (
         <>
-          {computing && <p role="status" className="text-caption text-ink-secondary">Tracing where the water runs…</p>}
+          {failed && <p role="alert" className="text-caption text-ink">The 1 m terrain could not be loaded, so the runoff cannot be traced. Reload the page to try again.</p>}
+          {computing && !failed && <p role="status" className="text-caption text-ink-secondary">Tracing where the water runs…</p>}
           <ul aria-label="Runoff legend">
             {[...RUNOFF_LEGEND].reverse().map((entry) => (
               <li key={entry.label} className="flex min-h-7 items-center gap-2 text-body-sm text-ink">

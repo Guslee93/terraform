@@ -85,11 +85,11 @@ export function computeCircleSunHours(
 ): CircleSunHours {
   const scene: PreparedScene = prepareScene(buildings)
   const stepHours = stepMin / 60
-  const sunlitHours = (p: Vec3, skip?: FootprintBuilding, nx = 0, ny = 0) => {
+  /** Hours of sun at `p`; with a surface normal, only the sun in front of the surface counts. */
+  const sunlitHours = (p: Vec3, skip?: FootprintBuilding, normal?: Vec3) => {
     let sunlit = 0
     for (const sun of samples) {
-      // A wall sees only the sun in front of it.
-      if ((nx !== 0 || ny !== 0) && nx * sun.enu[0] + ny * sun.enu[1] <= 0) continue
+      if (normal && normal[0] * sun.enu[0] + normal[1] * sun.enu[1] + normal[2] * sun.enu[2] <= 0) continue
       if (!blockedAlong(p, sun.enu, scene, skip)) sunlit += 1
     }
     return sunlit * stepHours
@@ -130,8 +130,16 @@ export function computeCircleSunHours(
       const cell = row * cols + col
       const inCircle = insideCircle(x, y, circle)
       if (roofIndex >= 0) {
-        // A roof does not shade itself; another tier or building can.
-        const value = sunlitHours([x, y, roofZ + ROOF_OFFSET_M], buildings[roofIndex])
+        // A roof does not shade itself; another tier or building can. A pitch facing away from
+        // the sun gets none of it, though: its normal comes from the roof's slope here.
+        const roof = buildings[roofIndex]!
+        const h = 0.05
+        const normal: Vec3 = [
+          -(roofAt(roof, x + h, y) - roofAt(roof, x - h, y)) / (2 * h),
+          -(roofAt(roof, x, y + h) - roofAt(roof, x, y - h)) / (2 * h),
+          1,
+        ]
+        const value = sunlitHours([x, y, roofZ + ROOF_OFFSET_M], roof, normal)
         hours[cell] = value
         surface[cell] = roofIndex
         if (inCircle) roofValues.push(value)
@@ -143,6 +151,11 @@ export function computeCircleSunHours(
       }
     }
   }
+
+  /** True when (x, y, z) lies inside another measured building's volume. */
+  const buried = (x: number, y: number, z: number, own: number) => boxes.some((box) =>
+    box.index !== own && x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY
+    && pointInPolygon([x, y], buildings[box.index]!.footprint) && roofAt(buildings[box.index]!, x, y) > z)
 
   // Façades: a grid of vertices per wall, about a storey high and 2 m wide.
   const positions: number[] = [], facadeHours: number[] = [], owner: number[] = [], triangles: number[] = []
@@ -178,11 +191,13 @@ export function computeCircleSunHours(
         const inCircle = insideCircle(column.x, column.y, circle)
         for (let k = 0; k <= levels; k += 1) {
           const z = (column.top * k) / levels
-          const value = sunlitHours([column.x, column.y, z], undefined, nx, ny)
+          const value = sunlitHours([column.x, column.y, z], undefined, [nx, ny, 0])
           positions.push(column.x, column.y, z)
           facadeHours.push(value)
           owner.push(index)
-          if (inCircle) facadeValues.push(value)
+          // A party wall or the part of a tier inside the block below is not a façade anyone sees:
+          // it is always in shade and would pull the median down.
+          if (inCircle && !buried(column.x, column.y, z, index)) facadeValues.push(value)
         }
       }
       for (let c = 0; c < columns.length - 1; c += 1) {

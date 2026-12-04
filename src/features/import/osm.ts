@@ -100,8 +100,14 @@ export function parseOsmXml(xml: string): OsmData {
 }
 
 /** The node coordinates of a way, in the order the way lists them. Missing nodes are dropped. */
+const nodeIndexes = new WeakMap<OsmData, Map<string, [number, number]>>()
 export function wayPoints(data: OsmData, way: OsmWay): [number, number][] {
-  const byId = new Map(data.nodes.map((node) => [node.id, [node.lon, node.lat] as [number, number]]))
+  // Built once per response: rebuilding it per way made parsing O(ways × nodes).
+  let byId = nodeIndexes.get(data)
+  if (!byId) {
+    byId = new Map(data.nodes.map((node) => [node.id, [node.lon, node.lat] as [number, number]]))
+    nodeIndexes.set(data, byId)
+  }
   return way.refs.map((ref) => byId.get(ref)).filter((point): point is [number, number] => point !== undefined)
 }
 

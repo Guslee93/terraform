@@ -67,3 +67,13 @@ it('draws the lake of a relation as one ring', () => {
   const lake = waterAreas(parseOsmWater(data), grunerlokka).find((area) => area.id === 'relation/200')!
   expect(areaOf(lake.ring)).toBeCloseTo(60 * 60, -1)
 })
+
+it('gives every outer ring of one relation its own id (duplicate ids fail the import)', () => {
+  const node = (id: string, lon: number, lat: number) => ({ id, lon, lat, tags: {} })
+  const ponds = {
+    nodes: [node('1', 10, 60), node('2', 10.001, 60), node('3', 10.001, 60.001), node('4', 11, 61), node('5', 11.001, 61), node('6', 11.001, 61.001)],
+    ways: [{ id: 'a', refs: ['1', '2', '3', '1'], tags: {} }, { id: 'b', refs: ['4', '5', '6', '4'], tags: {} }],
+    relations: [{ id: 'r', tags: { natural: 'water' }, members: [{ type: 'way', ref: 'a', role: 'outer' }, { type: 'way', ref: 'b', role: 'outer' }] }],
+  }
+  expect(parseOsmWater(ponds).map((item) => item.id)).toEqual(['relation/r#1', 'relation/r#2'])
+})

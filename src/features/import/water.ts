@@ -97,6 +97,7 @@ export function parseOsmWater(data: OsmData): WaterGeometry[] {
   const geometry: WaterGeometry[] = []
 
   for (const way of data.ways) {
+    if (!isAreaTag(way.tags) && !lineTag(way.tags)) continue
     const points = wayPoints(data, way)
     if (points.length < 2) continue
     const closed = way.refs.length > 2 && way.refs[0] === way.refs[way.refs.length - 1]
@@ -122,9 +123,11 @@ export function parseOsmWater(data: OsmData): WaterGeometry[] {
       .map((member) => wayById.get(member.ref))
       .filter((way): way is OsmWay => way !== undefined)
       .map((way) => wayPoints(data, way))
-    for (const ring of stitchRings(outer)) {
-      geometry.push({ kind: 'area', id: `relation/${relation.id}`, ring })
-    }
+    const rings = stitchRings(outer)
+    rings.forEach((ring, index) => {
+      // Each outer ring needs its own id: duplicate feature ids fail the whole import.
+      geometry.push({ kind: 'area', id: rings.length === 1 ? `relation/${relation.id}` : `relation/${relation.id}#${index + 1}`, ring })
+    })
   }
 
   return geometry

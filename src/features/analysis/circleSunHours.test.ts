@@ -138,3 +138,27 @@ describe('sun-hours ramp', () => {
     for (let i = 1; i < steps.length; i += 1) expect(steps[i]!).toBeGreaterThan(steps[i - 1]!)
   })
 })
+
+describe('sun hours on pitched roofs and shared walls (audit 2026-12-04)', () => {
+  const circle = { centre: [0, 0] as Vec2, radius: 50 }
+  const winter = daySunSamples('2026-12-21', OSLO)
+
+  it('gives a roof pitch that faces away from a low sun no sun', () => {
+    const gable: FootprintBuilding = {
+      height: 16,
+      footprint: rect(-10, 10, -6, 6),
+      roof: { shape: 'gabled', ridge: [[-10, 0], [10, 0]], ridgeHeight: 16, pitchDeg: 45 },
+    }
+    const result = computeCircleSunHours([gable], circle, winter)
+    expect(surfaceAt(result, 0, -3).hours).toBeCloseTo(result.possibleHours)
+    expect(surfaceAt(result, 0, 3).hours).toBe(0)
+  })
+
+  it('leaves party walls out of the façade median', () => {
+    const terrace = Array.from({ length: 6 }, (_, i): FootprintBuilding => ({ height: 12, footprint: rect(-30 + 10 * i, -20 + 10 * i, -5, 5) }))
+    const block: FootprintBuilding = { height: 12, footprint: rect(-30, 30, -5, 5) }
+    const summer = daySunSamples('2026-06-21', OSLO)
+    expect(computeCircleSunHours(terrace, circle, summer).median.facades)
+      .toBe(computeCircleSunHours([block], circle, summer).median.facades)
+  })
+})

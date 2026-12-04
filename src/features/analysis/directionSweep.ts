@@ -1,5 +1,5 @@
 import type { Vec2 } from '../../lib/coordinates'
-import { circlePolygon, insideAnyBuilding, sampleGrid, type FootprintBuilding } from './grid'
+import { circlePolygon, footprintTester, sampleGrid, type FootprintBuilding } from './grid'
 import { downwashBoost } from './comfort'
 import { buildingKey, convergenceCheck, CONVERGENCE_INTERVAL, MAX_STEPS } from './flowRunner'
 import { createLbm, flowFrame, rasterize, sampleVelocity, stepLbm, velocityField, type FlowFrame, type Lbm } from './lbm'
@@ -96,8 +96,10 @@ export function createSweepRunner(
         ratios = hit.ratios
         return
       }
+      // Bounding boxes first: a bare polygon test per building per cell took ~0.4 s at r = 250 m.
+      const inside = footprintTester(req.buildings)
       cells = Float32Array.from(sampleGrid(circlePolygon(req.centre, req.radius), SWEEP_CELL_M)
-        .filter(({ x, y }) => !insideAnyBuilding(x, y, req.buildings)).flatMap(({ x, y }) => [x, y]))
+        .filter(({ x, y }) => !inside(x, y)).flatMap(({ x, y }) => [x, y]))
     },
     hasPendingWork(): boolean { return pending },
     tick(budgetMs: number): SweepResult | null {

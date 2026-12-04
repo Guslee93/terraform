@@ -18,7 +18,10 @@ const MODES: ReadonlyArray<{ id: ClimateMode; label: string }> = [
 
 /** Own the temporary settings so every exit follows the same restore path. */
 export function useWindDemo(wind: WindSettings, streamlines: boolean, onWindChange: (next: WindSettings) => void, onStreamlinesChange: (next: boolean) => void) {
-  const [orbitDeg, setOrbitDeg] = useState<number | null>(null)
+  // The orbit angle changes every frame: a ref the scene reads in useFrame, so the studio does
+  // not re-render 60 times a second just to turn the camera. Only `playing` is React state.
+  const [playing, setPlaying] = useState(false)
+  const orbit = useRef(0)
   const saved = useRef<{ wind: WindSettings; streamlines: boolean } | null>(null)
   const request = useRef(0)
   const stop = useCallback(() => {
@@ -28,7 +31,7 @@ export function useWindDemo(wind: WindSettings, streamlines: boolean, onWindChan
     if (previous) {
       onWindChange(previous.wind)
       onStreamlinesChange(previous.streamlines)
-      setOrbitDeg(null)
+      setPlaying(false)
     }
   }, [onWindChange, onStreamlinesChange])
   /** A panel edit during the demo stops it, restores the saved settings and keeps that edit. */
@@ -53,6 +56,8 @@ export function useWindDemo(wind: WindSettings, streamlines: boolean, onWindChan
   const toggle = () => {
     if (saved.current) return stop()
     saved.current = { wind, streamlines }
+    orbit.current = 0
+    setPlaying(true)
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const started = performance.now()
     let lastFrom = -1
@@ -65,12 +70,12 @@ export function useWindDemo(wind: WindSettings, streamlines: boolean, onWindChan
       if (frame.streamlines !== lastStreamlines) onStreamlinesChange(frame.streamlines)
       lastFrom = from
       lastStreamlines = frame.streamlines
-      setOrbitDeg(frame.orbitDeg)
+      orbit.current = frame.orbitDeg
       request.current = requestAnimationFrame(tick)
     }
     tick(started)
   }
-  return { playing: orbitDeg !== null, orbitDeg, toggle, stop, stopWith }
+  return { playing, orbit, toggle, stop, stopWith }
 }
 
 /** Above this much relief inside the circle the panel says the wind model ignores the slope. */

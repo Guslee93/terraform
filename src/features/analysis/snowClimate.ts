@@ -78,7 +78,8 @@ export function winterStatistics(daily: readonly (number | null)[], firstDay: st
   if (winters.length === 0) throw new Error('snow: the series holds no whole winter')
   const first = Number(winters[0]!.winter.slice(0, 4))
   return {
-    period: { from: first, to: first + winters.length },
+    // Gappy winters are dropped above, so the span is first to last, not first plus a count.
+    period: { from: first, to: Number(winters.at(-1)!.winter.slice(0, 4)) + 1 },
     winters,
     snowDays: spread(winters.map((winter) => winter.snowDays)),
     maxDepthCm: spread(winters.map((winter) => winter.maxDepthCm)),

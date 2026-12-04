@@ -290,7 +290,8 @@ export function SunDetails({ time, onChange, state, location, playback, resolved
           ≈ {formatNumber(roofSolar.totalKwhPerYear)} kWh/yr if every roof were fully covered at 20 % panel efficiency and 0.8 performance ratio ({formatNumber(roofSolar.roofAreaM2)} m² of roof).
         </p>
       )}
-      <div aria-live="polite" aria-atomic="true" className="space-y-0.5 font-mono tabular-nums">
+      {/* Not live while playing: a new announcement every 50 ms tick would flood a screen reader. */}
+      <div aria-live={playback.playing ? 'off' : 'polite'} aria-atomic="true" className="space-y-0.5 font-mono tabular-nums">
         <p className="text-ink">{describeSunState(state)}</p>
         <p className="text-ink-secondary">{formatLocalLabel(resolved.instant, timeZone)}</p>
       </div>

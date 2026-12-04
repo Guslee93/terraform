@@ -1510,3 +1510,9 @@ The owner accepted all eight recommendations (`docs/reviews/build-foundation-rep
 - Failed attempt: Kartverket's old `opencache.statkart.no` NiB WMTS refuses connections (domain closed in 2024).
 
 - Live check (375 px): the credit chip covered the compass after the Mapbox switch; below 640 px the credits now stack above the logo.
+
+## Session: 2026-12-04 — Whole-codebase audit
+
+- Audited `src/` at de0c2a3 with six read-only reviewers; verified each finding before fixing it. Record: `docs/reviews/code-audit-2026-12-04.md`.
+- Fixed 15 correctness defects and 10 smoothness problems; added regression tests for the water ids, the tile-water fallback, gable back faces, party walls, the wind upsampling and the storey clamp.
+- `npm run lint`, `npm run typecheck`, `npm run test` (1261 passed, 4 skipped) and `npm run build` pass.

@@ -123,7 +123,9 @@ export function roofGesture(volumeId: string, tierId: string): Gesture {
         .find((volume) => volume.id === volumeId)
         ?.tiers.find((candidate) => candidate.id === tierId)
       if (!tier) throw new Error(`Unknown tier: ${tierId}`)
-      const storeys = tier.storeys + Math.round((to[1] - from[1]) / tier.storeyHeight)
+      // Clamped: an overshoot stops at the limit instead of making the whole drag invalid.
+      const { minStoreys, maxStoreys } = document.assumptions
+      const storeys = Math.min(maxStoreys, Math.max(minStoreys, tier.storeys + Math.round((to[1] - from[1]) / tier.storeyHeight)))
       return updateTier(volumeId, tierId, { storeys }).apply(document)
     },
   }

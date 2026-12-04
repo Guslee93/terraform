@@ -94,6 +94,12 @@ describe('drag transactions', () => {
     expect(state.history.undoStack).toHaveLength(1)
   })
 
+  it('stops a roof drag at the lowest storey count instead of losing the edit', () => {
+    const state = run(start, down([0, 9.6], { gesture: roofGesture('v1', 't1') }), move([0, -30]), up)
+    expect(state.history.document.volumes[0]?.tiers[0]?.storeys).toBe(base.assumptions.minStoreys)
+    expect(state.history.undoStack).toHaveLength(1)
+  })
+
   it('treats a lost pointer like Esc', () => {
     const state = run(
       start,
@@ -105,14 +111,13 @@ describe('drag transactions', () => {
     expect(state.interaction.kind).toBe('idle')
   })
 
-  it('shows invalid previews and refuses to commit them', () => {
+  it('stops a roof drag at the highest storey count instead of refusing the whole drag', () => {
     const dragging = run(start, down([0, 9.6], { gesture: roofGesture('v1', 't1') }), move([0, 140]))
-    expect(dragging.interaction.kind === 'dragging' && dragging.interaction.issues.length).toBeGreaterThan(0)
-
+    expect(dragging.interaction.kind === 'dragging' && dragging.interaction.issues).toEqual([])
     const released = run(dragging, up)
-    expect(released.history.document).toBe(base)
-    expect(released.history.undoStack).toHaveLength(0)
-    expect(released.error).toBe('Storeys must be an integer between 1 and 40.')
+    expect(released.history.document.volumes[0]?.tiers[0]?.storeys).toBe(base.assumptions.maxStoreys)
+    expect(released.history.undoStack).toHaveLength(1)
+    expect(released.error).toBeNull()
   })
 
   it('refuses to start a gesture on a locked mass', () => {
