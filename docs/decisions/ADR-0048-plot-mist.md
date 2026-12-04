@@ -11,11 +11,11 @@
    - *Mist on surfaces:* each pixel's surface is rebuilt from the depth buffer and fades towards the background with its distance from the box, broken up by low-frequency noise (banks, wisps); taller things stand out of it a little longer than the ground.
    - *Low cloud:* a layer 40 m deep over the ring, ray-marched in 8 jittered steps along each view ray, clumpy and densest at the ground, so mist lies in front of buildings and not only on them. The march is clipped to the layer and to the ring's outer box, and skips the clear box.
    - Static: no drift, so nothing moves for reduced-motion users and the frame does not change on its own.
-4. **Where it runs.** It is part of the composer, which now mounts on the High and Balanced profiles at every canvas width — phones included — with ambient occlusion still only on canvases ≥ 640 px (ADR-0005 §3). On Low the composer stays off and the camera-distance fog alone softens the far context, as before #31.
+4. **Where it runs.** It is part of the composer, which mounts on every profile at every canvas width — phones included — with ambient occlusion only on High and Balanced, and only on canvases ≥ 640 px (ADR-0005 §3). Only a software renderer (no GPU) leaves the composer off, where the camera-distance fog alone softens the far context. *Amended 4 Dec 2026:* the composer used to stay off on Low too, so when the frame-budget watch dropped Auto to Low a few seconds in, the mist switched off in front of the owner; it now stays, and its drift is kept across composer rebuilds.
 5. **Exports.** The still is the composer's frame, so it carries the mist as it carries AO; the depth, white-model and analysis passes are rendered directly and do not.
 
 ## Consequences
 
 - The plot and anything on it are never misted; analysis results drawn outside the plot (an analysis circle moved into the context) can be.
-- One full-screen pass with a short ray march where the ring is in view. The frame-budget watch (ADR-0018) drops Auto to a lower profile, and so drops the mist, on a GPU that cannot keep up.
+- One full-screen pass with a short ray march where the ring is in view. The frame-budget watch (ADR-0018) drops Auto to a lower profile on a GPU that cannot keep up; that sheds shadows and ambient occlusion, not the mist.
 - The box is the study area's bounding box. A study area that is not a rectangle would leave some context clear near its corners; a distance-field texture is the upgrade if that ever matters.
