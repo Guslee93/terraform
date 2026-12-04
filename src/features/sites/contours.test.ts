@@ -54,6 +54,40 @@ describe('contourSegments', () => {
     expect(minor.some(([a]) => a[2] === 5)).toBe(false)
   })
 
+  it('traces a round hill as round closed loops, not grid-faceted polygons', () => {
+    // A cone 20 m high and 100 m in radius, sampled on a coarse 16 m grid like the curated sites.
+    const size = 17
+    const spacing = 16
+    const half = ((size - 1) * spacing) / 2
+    const heights = Array.from({ length: size }, (_, row) =>
+      Array.from({ length: size }, (_, col) => Math.max(0, 20 - (Math.hypot(col * spacing - half, row * spacing - half) / 100) * 20)))
+    const cone: TerrainData = { ...terrain(heights), maxX: 2 * half, maxY: 2 * half }
+    const { major } = contourSegments(cone, 1, 5)
+    const atTen = major.filter(([a]) => a[2] === 10)
+    expect(atTen.length).toBeGreaterThan(40)
+    // The 10 m line is the circle of radius 50 m: every point within a metre and a half of it.
+    for (const [a] of atTen) expect(Math.abs(Math.hypot(a[0] - half, a[1] - half) - 50)).toBeLessThan(1.5)
+    // And smooth: neighbouring pieces turn by a few degrees, never a sharp kink.
+    const angle = ([a, b]: (typeof atTen)[number]) => Math.atan2(b[1] - a[1], b[0] - a[0])
+    for (let index = 1; index < atTen.length; index += 1) {
+      const previous = atTen[index - 1]!
+      const current = atTen[index]!
+      if (previous[1][0] !== current[0][0] || previous[1][1] !== current[0][1]) continue
+      const turn = Math.abs(((angle(current) - angle(previous) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI)
+      expect(turn).toBeLessThan((20 * Math.PI) / 180)
+    }
+  })
+
+  it('drops loops too small to be landform', () => {
+    // One 3 m bump on one grid point of flat ground: its 1 m loop is well under 15 m round.
+    const bump = terrain([
+      [0, 0, 0],
+      [0, 3, 0],
+      [0, 0, 0],
+    ])
+    expect(contourSegments({ ...bump, maxX: 4, maxY: 4 }, 1, 5)).toEqual({ minor: [], major: [] })
+  })
+
   it('returns nothing on flat ground', () => {
     const flat = terrain([
       [3, 3],

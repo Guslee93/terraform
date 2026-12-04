@@ -164,10 +164,13 @@ const EDGE_THRESHOLD_DEG = 30
 const CONTOUR_INTERVAL_M = 1
 const CONTOUR_MAJOR_INTERVAL_M = 5
 const CONTOUR_MIN_RELIEF_M = 2
-/** Contour ink (ADR-0005 §4): light over the satellite photo, dark over the plain ground; major lines wider. */
-const CONTOUR_ON_PHOTO = { color: '#FFFFFF', minor: 0.2, major: 0.5 }
-const CONTOUR_ON_PAPER = { color: '#6E6D6A', minor: 0.2, major: 0.45 }
-const CONTOUR_WIDTH_PX = { minor: 1, major: 1.5 }
+/**
+ * Contour ink (ADR-0005 §4): light over the satellite photo, dark over the plain ground; major
+ * lines a little wider. Hairlines, see-through, so the ground reads first (owner, 4 Dec 2026).
+ */
+const CONTOUR_ON_PHOTO = { color: '#FFFFFF', minor: 0.14, major: 0.35 }
+const CONTOUR_ON_PAPER = { color: '#6E6D6A', minor: 0.15, major: 0.32 }
+const CONTOUR_WIDTH_PX = { minor: 0.75, major: 1.1 }
 
 type GroundHandlers = {
   onGroundClick?: (point: Vec2, elevation: number) => void
@@ -229,7 +232,7 @@ function TerrainMesh({
       max - min < CONTOUR_MIN_RELIEF_M
         ? { minor: [], major: [] }
         : contourSegments(terrain, CONTOUR_INTERVAL_M, CONTOUR_MAJOR_INTERVAL_M)
-    return { minor: contourLinePoints(minor), major: contourLinePoints(major) }
+    return { minor: contourLinePoints(minor, terrain), major: contourLinePoints(major, terrain) }
   }, [terrain])
   // Contours read against what is under them: light over the photo, dark over the plain ground.
   const contourInk = imagery && look.transparency < 0.5 ? CONTOUR_ON_PHOTO : CONTOUR_ON_PAPER

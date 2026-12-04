@@ -150,14 +150,16 @@ describe('createContextGeometry building ranges (ADR-0028 lift fading)', () => {
 })
 
 describe('contourLinePoints', () => {
-  it('turns each ENU segment into a scene-space pair, just above the ground', () => {
-    const points = contourLinePoints([[[10, 20, 5], [12, 21, 5]]])
+  it('turns each ENU segment into a scene-space pair, draped just above the drawn ground', () => {
+    // RAMP rises 1 m per metre east; the level in z is ignored for the height.
+    const points = contourLinePoints([[[10, 15, 99], [12, 16, 99]]], RAMP)
     expect(points).toHaveLength(2)
     expect(points[0]![0]).toBe(10)
-    expect(points[0]![1]).toBeGreaterThan(5)
-    expect(points[0]![1]).toBeLessThan(5.5)
-    expect(points[0]![2]).toBe(-20) // north is −z in the scene
-    expect(points[1]).toEqual([12, points[0]![1], -21])
+    expect(points[0]![1]).toBeGreaterThan(10)
+    expect(points[0]![1]).toBeLessThan(10.5)
+    expect(points[0]![2]).toBe(-15) // north is −z in the scene
+    expect(points[1]![1]).toBeCloseTo(points[0]![1] + 2, 6)
+    expect(points[1]![2]).toBe(-16)
   })
 })
 
